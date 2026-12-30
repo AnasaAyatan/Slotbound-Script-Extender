@@ -6,15 +6,16 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "SBSE-Companion-0.2.0-windows-x64"
+NAME = "SBSE-0.3.0-preview.1-windows-x64"
 WHEEL_SHA = "b1335a5835b0a25ebdbc75cf0bda195e54d133e4d994877ef025e218c2e59db9"
 MODULES = {
     "manager": ("__init__", "player", "app", "controller", "companion", "window_follow", "win_window"),
     "compatibility": ("check", "live", "probe", "pe_metadata"),
-    "runtime": ("panels", "panel_worker", "session_plan", "package_runner"),
+    "runtime": ("game_export", "panels", "panel_worker", "session_plan", "package_runner"),
     "core": ("__init__", "packages", "profiles", "plugin_manifest", "recovery", "save_backup", "resolve_mods"),
 }
-SOURCES = ("src/compatibility/builds.json", "src/runtime/sbse_runtime.lua",
+SOURCES = ("docs/game-addon.md", "src/runtime/game_session.lua", "src/runtime/slotbound_addon.lua",
+           "src/runtime/love_game.lua", "src/ui/game_menu.lua", "src/compatibility/builds.json", "src/runtime/sbse_runtime.lua",
            "src/runtime/package_host.lua", "docs/companion-sdk.md", "docs/mod-manifest.md")
 STARTERS = ("sbse.clock", "sbse.waves")
 
@@ -52,6 +53,10 @@ def build(wheel):
                  for file in ("mod.json", "main.lua")}
         items.update({"examples/companion/" + key: data for key, data in files.items()})
         items["examples/"+mid+".zip"] = archive(files)
+    provision = {f"sbse.provisions/{file}": source("examples/game/sbse.provisions/" + file)
+                 for file in ("mod.json", "main.lua")}
+    items.update({"examples/game/" + key: data for key, data in provision.items()})
+    items["examples/sbse.provisions.zip"] = archive(provision)
     items["Start-SBSE.cmd"] = source("packaging/Start-SBSE.cmd").replace(b"\n", b"\r\n")
     items["start.py"] = source("packaging/start.py")
     items["START-HERE.txt"] = source("packaging/START-HERE.txt")

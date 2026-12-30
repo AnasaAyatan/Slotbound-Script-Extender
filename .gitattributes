@@ -1,0 +1,2 @@
+# Keep the bundled starter's reviewed package digest stable across checkouts.
+examples/game/** text eol=lf

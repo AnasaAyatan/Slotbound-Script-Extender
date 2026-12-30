@@ -1,9 +1,12 @@
-SBSE COMPANION 0.2.0  |  SLOTBOUND FOR WINDOWS
+SBSE 0.3.0 PREVIEW 1  |  SLOTBOUND FOR WINDOWS
 
 What you get
 A desktop mod manager and a separate Lua 5.1 host. Lua panels appear in
 the manager and can display a small HUD over a verified Slotbound window.
-This build cannot change units, waves, inventory, saves or achievements.
+The external manager cannot change gameplay. In-game Lua exports require
+a compatible host. Read docs/game-addon.md before using the In-game Lua
+tab. The ordinary Steam build 27477013 does not have a verified loader.
+Use only trusted exports in separate test profiles. Effects can autosave.
 
 Start
 1. Install standard 64-bit CPython 3.13 with Tk and the py launcher, if

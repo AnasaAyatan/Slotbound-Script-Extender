@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "sbse.provisions",
+  "name": "Field provisions",
+  "version": "1.0.0",
+  "entrypoint": "main.lua",
+  "requires_sbse": ">=0.1.0 <1.0.0",
+  "description": "Earn a field kit when a battle starts and a reel voucher every three completed spins. Spend them from the SBSE menu in an isolated run.",
+  "settings": {
+    "interval": {"type": "slider", "label": "Spins per voucher", "default": 3, "min": 2, "max": 10, "step": 1}
+  }
+}

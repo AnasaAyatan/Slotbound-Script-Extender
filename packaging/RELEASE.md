@@ -1,19 +1,18 @@
-## SBSE Companion 0.2.0 for Windows x64
+## Lua host integration preview
 
-Manage ZIP mods, profiles, dependencies, settings and retained versions.
-Run trusted Lua panels in a separate process and bring up the manager with
-F10 over a verified Slotbound window. This release includes a session clock,
-a manual wave tracker, editable Lua examples and a short guide for authors.
+**Requires a compatible Lua host for in-game features.** The ordinary Steam
+build 27477013 still supports the external manager only. No game-side launch
+has been verified on that build. The published v1 host targets 27012123.
 
-1. Install standard 64-bit Python 3.13 with Tk and the Windows py launcher.
-2. Download **SBSE-Companion-0.2.0-windows-x64.zip** below and extract the entire
-   ZIP outside your game folder. Double-click **Start-SBSE.cmd**.
-3. Click **Add starter mods**, then **Run selected mods**. Check the list
-   before approving any Lua scripts.
-4. Start Slotbound through Steam in windowed or borderless mode. Choose
-   **Connect F10** and focus the game. Use F10 to toggle the manager.
+- The Windows manager adds **In-game Lua** and exports selected packages,
+  dependencies and settings into one file.
+- The separate **sbse.lua** asset is an example profile with Field provisions.
+  Earn kits from waves and vouchers from spins. Open the host's F7 menu to
+  spend them. A cooperating LÖVE developer build can use the F10 interface.
+- The add-on includes no launcher, DLLs or game files. Use a separate offline
+  test profile. Effects are opt-in and can autosave.
 
-The overlay requires Steam build 27477013 and at least 930 × 720 client pixels.
-This is an external companion. Scripts cannot change gameplay, read real wave
-events or run inside Slotbound. Opening the panel does not pause play.
-The worker is for trusted code only. See START-HERE.txt in the player ZIP.
+Extract the Windows ZIP outside Steam and run **Start-SBSE.cmd** with standard
+64-bit Python 3.13, Tk and the py launcher installed. Read **docs/game-addon.md**
+for prerequisites, tests and removal. Exported Lua runs inside the host with
+no process timeout. Install trusted packages only.

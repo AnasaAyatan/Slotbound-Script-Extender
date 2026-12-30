@@ -1,4 +1,4 @@
--- Original host-neutral package activation component. Independent test mode only.
+-- Original host-neutral package activation component. Accepts reviewed text from the manager.
 -- The caller supplies reviewed text in resolved dependency order. This module
 -- never reads files, attaches to a process or discovers game callbacks.
 local Runtime = require("sbse_runtime")
@@ -54,13 +54,9 @@ local function compile(source, id)
     }
 end
 
-function Host.new(options)
-    check(type(options)=="table" and options.contract_version==1
-        and options.mode=="standalone" and options.runtime_allowed==false,
-        "unsupported package host contract")
+local function load_packages(options, runtime)
     check(type(options.packages)=="table" and #options.packages<=128,
         "invalid package list")
-    local runtime=Runtime.new({mode="standalone", state=options.state or {}})
     local count=0
     for key in pairs(options.packages) do
         check(type(key)=="number" and key>=1 and key<=#options.packages
@@ -80,6 +76,19 @@ function Host.new(options)
         runtime.register({id=p.id, requires=p.requires, config=p.config, module=module})
     end
     return runtime
+end
+
+function Host.new(options)
+    check(type(options)=="table" and options.contract_version==1
+        and options.mode=="standalone" and options.runtime_allowed==false,
+        "unsupported package host contract")
+    return load_packages(options, Runtime.new({mode="standalone", state=options.state or {}}))
+end
+
+function Host.addon(packages, state, inventory)
+    return load_packages({packages=packages}, Runtime.new({
+        mode="addon", state=state, inventory=inventory
+    }))
 end
 
 return Host

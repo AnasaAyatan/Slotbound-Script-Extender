@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.3.0-preview.1
+
+- Export reviewed manager profiles for Lua API v1 and cooperating LÖVE builds.
+- Route phase, spin and wave events to packages and add bounded run inventory.
+- Add Field provisions, native menus, HUD and explicit opt-in item effects.
+- Keep normal Steam launches separate. Build 27477013 has no verified Lua loader.
+
 ## SBSE Companion 0.2.0
 
 - Run approved Lua 5.1 panels from the manager, with a separate worker, bounded callbacks, and explicit approval for each session. Add the F10 window connection and optional HUD.

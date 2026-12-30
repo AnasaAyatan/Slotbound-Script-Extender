@@ -4,11 +4,12 @@ from __future__ import annotations
 import sys
 import time
 import tkinter as tk
-from tkinter import messagebox, ttk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
 
 from src.compatibility import check, live
 from src.core.profiles import default_state_dir
-from src.runtime import panels
+from src.runtime import panels, game_export
 from .app import ManagerWindow, ACCENT, FG, MUTED, PANEL
 from .companion import Companion
 from .controller import Manager, ERRORS
@@ -54,6 +55,20 @@ class Player(ManagerWindow):
         self.page_info = ttk.Label(nav, style="Muted.TLabel")
         self.page_info.pack(side="left", padx=8)
         self.log = self._text(self.home, row=4, height=3, weight=1)
+        game = self._page("In-game Lua")
+        ttk.Label(game, text="Export a game profile", style="Heading.TLabel").grid(
+            row=0, column=0, sticky="w", pady=(12, 8))
+        ttk.Label(game, text=(
+            "Requires a compatible Slotbound Lua add-on host or an integrated developer build. "
+            "A regular Steam installation does not load this file. Build 27477013 is unverified.\n\n"
+            "1. Start with an empty profile and add Field provisions, or request trusted mods under Mods.\n"
+            "2. Export the profile into a new folder. Review the full list before accepting.\n"
+            "3. Use sbse.lua with your isolated host. See docs/game-addon.md for installation and removal."
+            ), wraplength=740, justify="left").grid(row=1, column=0, sticky="w", pady=12)
+        self._buttons(game, [("Add Field provisions", self.add_field_kit),
+                             ("Export sbse.lua", self.export_profile)], row=2)
+        ttk.Label(game, text="Only share exports without private settings. Host effects may autosave.",
+                  style="Safety.TLabel").grid(row=3, column=0, sticky="w", pady=12)
         self.idle()
         root.after(200, self.pulse)
 
@@ -77,6 +92,28 @@ class Player(ManagerWindow):
 
     def starters(self):
         self._action("Add starter mods", lambda: panels.add_starters(self.manager))
+
+    def add_field_kit(self):
+        self._action("Add Field provisions", lambda: game_export.add_starter(self.manager))
+
+    def export_profile(self):
+        try:
+            report, _ = game_export.bundle(self.manager)
+            lines = [f"{p['id']}   {p['version']}   /   {p['content_sha256'][:12]}" for p in report["packages"]]
+            if not messagebox.askyesno("Export trusted game scripts?",
+                    f"Profile  {report['profile']}\n\n" + "\n".join(lines) +
+                    "\n\nExported scripts run in the host process on every modded launch. "
+                    "Only export trusted code. The file includes local settings.",
+                    parent=self.root, default="no"):
+                return
+            folder = filedialog.askdirectory(title="Choose a new export folder", parent=self.root,
+                                             mustexist=True)
+            if not folder:
+                return
+            result = game_export.write(self.manager, Path(folder) / "sbse.lua", report["sha256"])
+            self.message.set("Exported " + result["output"])
+        except ERRORS as exc:
+            messagebox.showerror("Could not export", str(exc), parent=self.root)
 
     def start_session(self):
         try:

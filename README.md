@@ -1,4 +1,21 @@
-# SBSE Companion for Slotbound
+# Slotbound Script Extender and Mod Manager
+
+## In-game Lua preview 0.3.0
+
+[Get the manager preview and starter add-on](https://github.com/AnasaAyatan/Slotbound-Script-Extender/releases/tag/v0.3.0-preview.1)
+
+Export a reviewed mod profile as a single Lua add-on. The **Field provisions**
+example earns kits at wave start and reel vouchers from completed spins.
+Use the host's native F7 menu, or the F10 menu in a cooperating LÖVE source
+build. Read the [host requirements and installation guide](docs/game-addon.md).
+
+**Ordinary Steam build 27477013 has no verified in-game entry point.**
+The community API v1 release targets a different build (27012123).
+The preview supplies an add-on and an explicit source integration. It
+does not install a loader or change the Steam installation. Live gameplay
+on 27477013 remains unverified.
+
+## Stable Companion 0.2.0
 
 Manage mods and run trusted Lua 5.1 panels alongside Slotbound on Windows.
 The F10 companion works with the reviewed Steam build 27477013. This version

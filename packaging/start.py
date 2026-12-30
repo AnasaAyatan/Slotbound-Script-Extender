@@ -34,6 +34,11 @@ if sys.argv[1:] == ["--self-test"]:
                 if "Wave 2" not in view.last_labels[1]["text"]:
                     raise RuntimeError("Missing wave button action")
                 view.end_session()
+                view.add_field_kit()
+                with patch("tkinter.filedialog.askdirectory", return_value=tmp):
+                    view.export_profile()
+                if not (Path(tmp) / "sbse.lua").is_file():
+                    raise RuntimeError("Missing Lua profile export")
         finally:
             window.destroy()
     print("PASS: extracted manager, Lua 5.1 worker and starter controls")

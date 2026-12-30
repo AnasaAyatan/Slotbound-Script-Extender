@@ -60,6 +60,11 @@ FILES = (
     "src/manager/player.py", "src/runtime/panels.py", "src/runtime/panel_worker.py",
     "tests/test_player.py", "docs/companion-sdk.md", "tools/build_player.py",
     "packaging/START-HERE.txt", "packaging/start.py", "packaging/Start-SBSE.cmd",
+    "docs/game-addon.md", "src/runtime/game_export.py", "src/runtime/game_session.lua",
+    "src/runtime/love_game.lua", "src/runtime/slotbound_addon.lua", "src/ui/game_menu.lua",
+    "examples/game/sbse.provisions/mod.json", "examples/game/sbse.provisions/main.lua",
+    "tests/test_game_export.py", "tests/lua/test_game_addon.lua",
+    "tests/love_game/conf.lua", "tests/love_game/main.lua",
     "examples/companion/sbse.clock/mod.json", "examples/companion/sbse.clock/main.lua",
     "examples/companion/sbse.waves/mod.json", "examples/companion/sbse.waves/main.lua",
 )

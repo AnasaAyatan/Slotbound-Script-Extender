@@ -1,10 +1,15 @@
--- SBSE pre-alpha SDK: original independent hosts, not a Slotbound adapter.
+-- Shared SBSE package lifecycle. Only the embedded add-on supplies an item inventory.
 local Runtime = {}
 Runtime.API_VERSION = "0.1.0"
 
 local EVENTS = {
     ["session.started"] = true,
     ["session.stopping"] = true,
+    ["run.started"] = true,
+    ["run.ended"] = true,
+    ["phase.changed"] = true,
+    ["spin.started"] = true,
+    ["spin.finished"] = true,
     ["wave.started"] = true,
     ["wave.finished"] = true,
     ["inventory.changed"] = true,
@@ -59,8 +64,9 @@ local function dense_array(t)
 end
 
 function Runtime.new(options)
-    check(type(options) == "table" and (options.mode == "mock" or options.mode == "standalone"),
-          "only independent modes are implemented")
+    check(type(options) == "table" and (options.mode == "mock" or options.mode == "standalone"
+        or (options.mode == "addon" and type(options.inventory) == "table")), "unsupported host")
+    local inventory = options.mode == "addon" and options.inventory
     local mode = options.mode
     local state = copy(options.state or {})
     check(type(state) == "table", "state must be a table")
@@ -118,7 +124,7 @@ function Runtime.new(options)
             check(plugin.status == "loading" or plugin.status == "active" or
                   plugin.status == "unloading", "plugin API no longer active")
         end
-        return {
+        local api = {
             version = Runtime.API_VERSION,
             mode = mode,
             get_state = function()
@@ -155,6 +161,21 @@ function Runtime.new(options)
                 plugin.subscriptions[event] = listeners
             end,
         }
+        if inventory then
+            api.register_item = function(key, label, maximum, effect)
+                check(plugin.status == "loading", "define items in on_load")
+                inventory.register(plugin.id, key, label, maximum, effect)
+            end
+            api.item_count = function(key)
+                available()
+                return inventory.count(plugin.id, key)
+            end
+            api.give_item = function(key)
+                check(plugin.status == "active", "award only during active play")
+                return inventory.give(plugin.id, key)
+            end
+        end
+        return api
     end
 
     local function dispatch(event, payload)
@@ -226,6 +247,10 @@ function Runtime.new(options)
         phase = "dispatching"
         dispatch(event, data)
         phase = "running"
+    end
+
+    function host.active(id)
+        return phase == "running" and by_id[id] ~= nil and by_id[id].status == "active"
     end
 
     function host.panels()
