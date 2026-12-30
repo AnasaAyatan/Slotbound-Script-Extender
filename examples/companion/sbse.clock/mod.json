@@ -1,0 +1,5 @@
+{
+  "schema_version": 1, "id": "sbse.clock", "name": "Session clock",
+  "version": "1.0.0", "entrypoint": "main.lua", "requires_sbse": ">=0.1.0 <1.0.0",
+  "description": "Tracks foreground play time while the F10 panel is closed. Pause or restart the timer at any time."
+}

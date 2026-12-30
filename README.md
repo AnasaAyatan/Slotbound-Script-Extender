@@ -1,0 +1,128 @@
+# SBSE Companion for Slotbound
+
+Manage mods and run trusted Lua 5.1 panels alongside Slotbound on Windows.
+The F10 companion works with the reviewed Steam build 27477013. This version
+runs separately from the game. It does not expose gameplay events, change
+progress or execute scripts inside Slotbound.
+
+[Get the Windows player ZIP](https://github.com/AnasaAyatan/Slotbound-Script-Extender/releases/tag/companion-v0.2.0)
+ · [Installation](packaging/START-HERE.txt) · [Make a mod](docs/companion-sdk.md)
+
+## Getting started
+
+Install standard 64-bit Python 3.13 with Tk and the py launcher. Extract
+the complete player ZIP outside the Steam directory and double-click
+**Start-SBSE.cmd**. The Lua module is included in the player ZIP.
+
+1. Choose **Add starter mods**, then **Run selected mods**. Only approve
+   code you trust. Lua runs in a separate worker under your account.
+2. Try **Next wave** in the manual tracker. To add another package use
+   **Mods → Install ZIP → Request**. Restart selected mods after edits.
+3. Start Slotbound normally through Steam. Use windowed or borderless mode
+   with at least 930 × 720 client pixels. Choose **Connect F10** and focus
+   the game within 12 seconds. F10 toggles the manager without pausing play.
+4. Leave **Show HUD** on to see the current panels. The session clock
+   counts focused game time while the manager is hidden.
+
+Profiles, package history, settings and save snapshots live under
+`%LOCALAPPDATA%\SBSE`. The manager can export verified saves to a separate
+folder. The player ZIP excludes game files, experimental DLL trials and
+debugging tools.
+
+## Running from a source checkout
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-dev-lua.txt
+.\.venv\Scripts\python.exe -m src.manager.player
+```
+
+## Developer tools
+
+The project retains the Slotbound Script Extender research code, standalone
+Lua host and LÖVE manager preview separately. The native in-game loader
+remains experimental and is excluded from the player release.
+
+Try the original synthetic demo (Windows PowerShell):
+
+```powershell
+py -3.13 -m src.manager.app --demo
+```
+
+## Developer preview builds
+
+[Build and verify the source-only preview](docs/preview-build.md). No actual game runtime is authorized; see [integration status and developer inquiry](docs/integration-status.md).
+
+Run the [read-only game integration readiness probe](docs/integration-probe.md) before selecting a game-side adapter.
+
+The [cooperative host overlay](docs/host-overlay.md) demonstrates an embeddable Mods menu in an original synthetic LÖVE host, without loading Slotbound.
+
+Use the [read-only live compatibility check](docs/live-compatibility.md) with Slotbound already running to confirm its process and expected module paths. No game runtime is enabled.
+
+The [game-attached Windows companion](docs/game-companion.md) reuses the manager over a verified running Slotbound window. The legacy companion is UI-only. The player app adds the external Lua worker.
+
+The [runtime session handoff](docs/session-plan.md) prepares an exact, fingerprinted mod set from the active profile for future adapter development. It does not execute mods or enable game integration.
+
+The [native Lua ABI diagnostic](docs/native-abi.md) opt-in loads the verified installed Lua DLL in an independent Windows process and runs SBSE's original SDK lifecycle test. It does not launch or attach to Slotbound.
+
+The [live Lua callback observation procedure](docs/live-lua-trace.md) uses an optional one-shot hardware breakpoint on a public Lua API while the verified game is idle at its main menu. No gameplay values, protected source, or game files are changed.
+
+The [persistent native manager mode](docs/native-menu-preview.md#persistent-local-package-mode-preview14) connects the original independent LÖVE UI to an explicitly chosen SBSE package/profile store. It supports reviewed drag-and-drop ZIP installation/update, retained recovery, and developer-defined per-profile toggles, sliders and choice settings, a dedicated Profiles page, read-only Steam diagnostics, and explicit-source verified save backup/export. It does not seed demos, launch Slotbound, or execute mods.
+
+The [cooperative adapter contract v1](docs/cooperative-adapter.md) integrates the existing mock SDK and native overlay through explicit host callbacks, with a built-in diagnostic plugin and a machine-readable lifecycle test receipt. It runs in the independent original LÖVE host only; no Slotbound loading route is assumed.
+
+The [actual startup file-lookup observation](docs/startup-trace.md) analyzes a user-filtered Process Monitor CSV against the reviewed before/after Steam baseline to identify candidate external Lua or mod-directory lookups without reading package contents or modifying the game. No candidate grants runtime permission.
+
+## Unified Windows diagnostics
+
+Use the [one-command PowerShell diagnostic suite](docs/diagnostic-suite.md)
+to run regression tests, compare post-update game fingerprints to reviewed
+builds, and obtain a shareable read-only integration report. The optional
+Windows startup capture downloads a verified Microsoft Process Monitor
+executable after explicit consent, launches ordinary Slotbound through Steam,
+filters the temporary trace and removes it on exit. No actual game-side loader
+or offline isolation is asserted.
+
+Preview.18 adds explicit capture failure stages and a signature-checked local
+Microsoft ZIP fallback in the [diagnostic suite](docs/diagnostic-suite.md#capture-failure-recovery).
+
+## Slotbound loading interface discovery
+
+The [targeted executable interface scan](docs/entrypoint-discovery.md) identifies
+explicit option markers and named extension export candidates on a verified
+installation. It requires no launch, administrator privileges or debugger.
+Candidate names do not establish a game-side loading contract.
+
+## Actual Lua package development
+
+[Run installed Lua entrypoints with the independent package runner](docs/package-runtime.md).
+This implements the package-to-SDK execution path with original executable ZIP
+examples, active profile settings, dependency ordering and explicit approval of
+the reviewed snapshot. The existing game-attached menu remains manager-only.
+The final game adapter still requires a verified entry point and offline session
+isolation; neither independent execution nor a Steam fingerprint match enables it.
+
+
+## Native game-side witness trial
+
+For a staged launch that exits early, use the [stock control](docs/native-trial.md#stock-control-preview24)
+to test a fresh copy with the original Lua DLL and no bridge. The launcher
+waits for the Windows observer before starting the child and reports process
+lifetime, output categories and save comparison. Ordinary play still uses Steam.
+
+[Prepare the first staged native Lua witness](docs/native-trial.md). The
+original Steam install is not changed; compilation and independent selftest
+precede an explicitly offline UI-only game trial. No normal runtime is enabled.
+
+[Observe an offline launch](docs/native-trial.md#observed-trial-preview23)
+with a fresh test copy, verified backup and an exit report. Window observations,
+first Lua resume and protected execution are reported separately.
+
+## Combined host integration boundary
+
+[Host session contract](docs/host-integration.md) joins the persistent local native
+manager and the reviewed package execution host behind one lifecycle interface.
+Manager changes unload running trusted packages before updating their plan.
+The contract is tested against the actual package store and native menu transport
+in independent Lua interpreters. It is an integration component, not a verified
+Slotbound loader. Game runtime remains disabled.

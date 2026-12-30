@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "sbse.example-hello",
+  "name": "SBSE Runtime Example Hello",
+  "version": "1.0.0",
+  "entrypoint": "main.lua",
+  "requires_sbse": ">=0.1.0 <1.0.0",
+  "requires": {"sbse.example-core": ">=1.0.0 <2.0.0"},
+  "description": "Demonstrates actual Lua entrypoint execution, settings and SDK events in the independent host.",
+  "settings": {
+    "show_notice": {"type": "toggle", "label": "Show notice", "default": true},
+    "notice_count": {"type": "slider", "label": "Notice count", "default": 3, "min": 1, "max": 10, "step": 1}
+  }
+}

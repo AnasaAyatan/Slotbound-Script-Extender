@@ -1,0 +1,6 @@
+{
+  "schema_version": 1, "id": "sbse.waves", "name": "Wave tracker",
+  "version": "1.0.0", "entrypoint": "main.lua", "requires_sbse": ">=0.1.0 <1.0.0",
+  "description": "A manual wave counter with a configurable reminder interval. Set interval to an integer from 1 to 50.",
+  "settings": {"interval": {"type":"slider","label":"Reminder interval","default":5,"min":1,"max":50,"step":1}}
+}

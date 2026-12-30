@@ -1,0 +1,44 @@
+SBSE COMPANION 0.2.0  |  SLOTBOUND FOR WINDOWS
+
+What you get
+A desktop mod manager and a separate Lua 5.1 host. Lua panels appear in
+the manager and can display a small HUD over a verified Slotbound window.
+This build cannot change units, waves, inventory, saves or achievements.
+
+Start
+1. Install standard 64-bit CPython 3.13 with Tk and the py launcher, if
+   needed. Get it at https://www.python.org/downloads/windows/
+2. Extract the entire ZIP into its own folder outside the game directory.
+   Double-click Start-SBSE.cmd. Keep the console open while using SBSE.
+3. On Live panels, select Add starter mods, then Run selected mods. Review
+   the complete list, including dependencies. Only approve trusted code.
+   The Lua worker runs under your account and is not a security sandbox.
+4. Try Next wave and Back in the manual tracker. For other mods use Mods,
+   Install ZIP, Request, then Live panels and Run selected mods.
+5. Start Slotbound normally through Steam in a window or borderless mode.
+   At the menu choose Connect F10 in SBSE, confirm, and focus the game
+   within 12 seconds. Use a client area at least 930 x 720 pixels.
+6. Press F10 to show the manager. F10 or Return to Slotbound hides it.
+   The clock counts focused game time with the panel closed. The manual
+   tracker only changes when you press its buttons. Clear Show HUD to hide
+   the summary. F10 does not pause gameplay. Closing Slotbound ends SBSE.
+
+Settings and updates
+In Mods choose Wave tracker, Set config value, enter interval, then enter
+an integer from 1 to 50. Restart the selected mods to apply changes.
+Use Update ZIP for later package versions. Uninstall retains a recovery
+copy. New profiles can start empty. Counters reset on each session.
+If a previous SBSE profile has missing or old packages, create a new
+empty profile before adding the starters.
+
+Compatibility and removal
+F10 requires the reviewed Windows Steam build 27477013. Other builds can
+use desktop panels. No admin privileges or separate Lua install required.
+Close the game before using Save backups. Export creates a separate copy.
+Close SBSE and delete the extracted folder to remove the application.
+Your mods, profiles and snapshots remain in %LOCALAPPDATA%\SBSE.
+Keep backups you want to retain. Never install this in the game folder.
+
+Authors can start with docs/companion-sdk.md and examples/companion.
+Third-party notices are in vendor/Lupa-Lua-LICENSE.txt.
+Unofficial community utility. No Slotbound game files are bundled.

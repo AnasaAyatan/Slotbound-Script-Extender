@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "appid": "4459590",
+  "builds": {
+    "27477013": {
+      "source": "User-provided read-only Windows installation audit, 2026-12-20; fingerprint baseline only",
+      "engine": "LOVE 11.5 r2",
+      "architecture": "x64",
+      "sha256": {
+        "Slotbound.exe": "2650C2ED3D4CE224D446EF2B6336D239B4421133232154E5E93E568464604CCA",
+        "Slotbound.dat": "B48361DD282C9FC63014F66C35FFDCC8DA08A99075E417A1D90021BC32674647",
+        "love.dll": "F8D5D7E976ECC0ECF1870B5FCF4D25CDF9BD3621445A8B8FEA54CB4AD5D79816",
+        "lua51.dll": "94FB3E3D4B1F6ACCE0110E46AADF1ECAB1FA17C4ED1AB34CAEF3C5C2121C208E",
+        "steam_api64.dll": "A44E5537939AE4EEBC69000589AA9B2437A667813A1657CC779198BAE9B815A9"
+      }
+    }
+  }
+}
