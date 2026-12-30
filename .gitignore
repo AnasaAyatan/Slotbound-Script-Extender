@@ -1,0 +1,17 @@
+﻿__pycache__/
+.venv/
+bin/
+obj/
+dist/
+build/
+logs/
+backups/
+saves/
+audits/
+*.exe
+*.dll
+*.dat
+*.bak
+*.log
+*.zip
+.env
