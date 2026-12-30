@@ -83,6 +83,7 @@ with Steam build constraints remain blocked without matching build evidence.
 
 ## Integrate with a developer build
 
+For the startup loader, read [the host integration steps](game-loader.md).
 For someone with the game's editable Lua entry point, use a dedicated
 test build. Set the LÖVE identity to `sbse_dev` before any save access.
 Provide a real session isolation check owned by that build. Put the exported
@@ -158,7 +159,8 @@ reset on reload. Profile export is a snapshot. Re-export to propagate edits.
 The Python suite executes the actual exported file with Lua 5.1 and LuaJIT.
 The LÖVE smoke test uses an original fixture, draws the native menu, dispatches
 input, checks a heal, resumes and removes the callbacks. Run it in a disposable
-checkout by exporting the starter to `tests/love_game/sbse.lua` and starting
+checkout by copying `sdk/slotbound/sbse_loader.lua` into
+`tests/love_game`, exporting the starter to `tests/love_game/sbse.lua` and starting
 `love tests/love_game`. A live Slotbound test still requires the exact game
 build and a compatible host. Record the build, host version, profile, menu
 result, wave and spin counters, items consumed and normal shutdown. Verify

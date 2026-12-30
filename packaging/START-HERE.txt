@@ -1,4 +1,4 @@
-SBSE 0.3.0 PREVIEW 1  |  SLOTBOUND FOR WINDOWS
+SBSE 0.3.0 PREVIEW 2  |  SLOTBOUND FOR WINDOWS
 
 What you get
 A desktop mod manager and a separate Lua 5.1 host. Lua panels appear in
@@ -25,6 +25,12 @@ Start
    The clock counts focused game time with the panel closed. The manual
    tracker only changes when you press its buttons. Clear Show HUD to hide
    the summary. F10 does not pause gameplay. Closing Slotbound ends SBSE.
+
+Check the installed Lua library with Windows PowerShell 5.1
+From this extracted folder, run
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\Test-SBSEGameLoader.ps1
+This tests the loader in a separate interpreter. A pass does not enable
+mods in Steam. Do not copy the loader into Steam. See docs/game-loader.md.
 
 Settings and updates
 In Mods choose Wave tracker, Set config value, enter interval, then enter

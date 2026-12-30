@@ -5,7 +5,17 @@ local function check()
     local updates=0
     love.update=function() updates=updates+1 end
     love.draw=function() love.graphics.clear(.02,.04,.07) end
-    local ui=require("sbse").install({world=world,isolated=function() return true end})
+    local loader = require("sbse_loader")
+    local digest = love.data.encode("string","hex",love.data.hash("sha256",(love.filesystem.read("sbse.lua"))))
+    local opts = {appid="4459590",build_id="27477013",world=world,
+        isolated=function() return true end,approve=function() return false end}
+    local savedUpdate=love.update
+    local rejected,reason=loader.start(opts)
+    assert(not rejected and reason:find("unapproved profile",1,true),reason)
+    assert(love.update==savedUpdate)
+    opts.approve=function(actual) return actual==digest end
+    local ui=assert(loader.start(opts))
+    assert(ui.profile_sha256==digest and not loader.start(opts))
     love.update(.01)
     assert(ui.report().items[1].quantity==1)
     love.draw()
@@ -26,12 +36,13 @@ local function check()
     love.keypressed("escape")
     love.update(.01)
     assert(updates==2 and not ui.is_open())
-    ui.uninstall()
+    loader.stop()
+    assert(love.update==savedUpdate)
     assert(ui.report().runtime.phase=="stopped")
 end
 function love.load()
     local ok,err=xpcall(check,debug.traceback)
     if not ok then print("FAILED: "..tostring(err))
-    else print("PASS: native LÖVE draw, F10 pause, item effect, resume and unload") end
+    else print("PASS: LÖVE file loader, approval, native draw, F10 pause, item effect, resume and unload") end
     love.event.quit(ok and 0 or 1)
 end

@@ -57,6 +57,7 @@ jobs:
       - name: Exercise native graphics and input in LÖVE
         if: runner.os == 'Linux'
         run: |
+          cp sdk/slotbound/sbse_loader.lua tests/love_game/
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends love xvfb xauth
           LIBGL_ALWAYS_SOFTWARE=1 timeout 45s xvfb-run -a love tests/love_game
@@ -80,11 +81,29 @@ jobs:
           python tools/build_player.py wheel/lupa-2.6-cp313-cp313-win_amd64.whl dist/player
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Copy-Item tests/love_game/sbse.lua dist/player/sbse.lua
-          Expand-Archive -LiteralPath dist/player/SBSE-0.3.0-preview.1-windows-x64.zip -DestinationPath extracted
-          Push-Location extracted/SBSE-0.3.0-preview.1-windows-x64
+          Copy-Item sdk/slotbound/sbse_loader.lua dist/player/sbse_loader.lua
+          Expand-Archive -LiteralPath dist/player/SBSE-0.3.0-preview.2-windows-x64.zip -DestinationPath extracted
+          Push-Location extracted/SBSE-0.3.0-preview.2-windows-x64
           python -I -B start.py --self-test
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Pop-Location
+      - name: Run the extracted loader check under Windows PowerShell 5.1
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $script = (Resolve-Path 'extracted/SBSE-0.3.0-preview.2-windows-x64/tools/Test-SBSEGameLoader.ps1').Path
+          $python = (Get-Command python).Source
+          $out = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $script -SelfTest -PythonExe $python
+          if ($LASTEXITCODE -ne 0) { throw ($out -join [Environment]::NewLine) }
+          $out | Write-Host
+          $report = ($out -join [Environment]::NewLine) | ConvertFrom-Json
+          if ($report.mode -ne 'fixture_lua51' -or $report.simulated.items_used -ne 2) { throw 'Missing exercise' }
+          $file = Join-Path $env:RUNNER_TEMP 'invalid test.acf'
+          Set-Content -LiteralPath $file -Value 'invalid' -Encoding ASCII
+          $blocked = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $script -Manifest $file -PythonExe $python
+          if ($LASTEXITCODE -ne 2 -or ($blocked -join ' ') -notmatch 'installation_needs_review') { throw 'Expected a refusal' }
+          Write-Host 'PASS Windows PowerShell 5.1 loader checks'
+          exit 0
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: runner.os == 'Windows'
         with:
@@ -123,7 +142,7 @@ jobs:
           cmp player/sbse.lua verified/sbse.lua
 
   publish-companion:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Preview SBSE 0.3.0-preview.1')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Preview SBSE 0.3.0-preview.2')
     needs: compare-platforms
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -142,6 +161,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd player
-          sha256sum --check SBSE-0.3.0-preview.1-windows-x64.zip.sha256
-          gh release create v0.3.0-preview.1 --prerelease --target "$GITHUB_SHA" --title "SBSE 0.3.0 preview 1 | Lua host integration" \
-            --notes-file ../packaging/RELEASE.md sbse.lua SBSE-0.3.0-preview.1-windows-x64.zip{,.sha256}
+          sha256sum --check SBSE-0.3.0-preview.2-windows-x64.zip.sha256
+          gh release create v0.3.0-preview.2 --prerelease --target "$GITHUB_SHA" --title "SBSE 0.3.0 preview 2 | Lua loader checks" \
+            --notes-file ../packaging/RELEASE.md sbse.lua sbse_loader.lua SBSE-0.3.0-preview.2-windows-x64.zip{,.sha256}

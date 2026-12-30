@@ -16,3 +16,4 @@ audits/
 *.zip
 .env
 /tests/love_game/sbse.lua
+/tests/love_game/sbse_loader.lua

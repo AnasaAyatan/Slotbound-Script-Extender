@@ -6,15 +6,17 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "SBSE-0.3.0-preview.1-windows-x64"
+NAME = "SBSE-0.3.0-preview.2-windows-x64"
 WHEEL_SHA = "b1335a5835b0a25ebdbc75cf0bda195e54d133e4d994877ef025e218c2e59db9"
 MODULES = {
     "manager": ("__init__", "player", "app", "controller", "companion", "window_follow", "win_window"),
     "compatibility": ("check", "live", "probe", "pe_metadata"),
-    "runtime": ("game_export", "panels", "panel_worker", "session_plan", "package_runner"),
+    "runtime": ("abi_probe", "game_loader_test", "game_export", "panels", "panel_worker", "session_plan", "package_runner"),
     "core": ("__init__", "packages", "profiles", "plugin_manifest", "recovery", "save_backup", "resolve_mods"),
 }
-SOURCES = ("docs/game-addon.md", "src/runtime/game_session.lua", "src/runtime/slotbound_addon.lua",
+SOURCES = ("sdk/slotbound/sbse_loader.lua", "tests/lua/test_game_loader.lua",
+           "tools/Test-SBSEGameLoader.ps1", "tools/test_loader.py", "docs/game-loader.md",
+           "docs/game-addon.md", "src/runtime/game_session.lua", "src/runtime/slotbound_addon.lua",
            "src/runtime/love_game.lua", "src/ui/game_menu.lua", "src/compatibility/builds.json", "src/runtime/sbse_runtime.lua",
            "src/runtime/package_host.lua", "docs/companion-sdk.md", "docs/mod-manifest.md")
 STARTERS = ("sbse.clock", "sbse.waves")

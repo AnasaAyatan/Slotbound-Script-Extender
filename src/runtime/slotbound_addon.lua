@@ -14,7 +14,7 @@ return function(profile, packages, revision)
     for i,p in ipairs(packages) do
         settings[p.setting] = switch(p.id:sub(1,54).." (next start)",1,i+2)
     end
-    local descriptor = {id="sbse", version="0.3.0-preview.1", name="SBSE", api=1, settings=settings}
+    local descriptor = {id="sbse", version="0.3.0-preview.2", name="SBSE", api=1, settings=settings}
     function descriptor.setup(mod)
         local api = SlotboundModAPI
         local function isolated()

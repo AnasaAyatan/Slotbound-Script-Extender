@@ -1,6 +1,6 @@
 # Reproducible developer preview
 
-**SBSE 0.3.0-preview.1** identifies a development package, not an in-game mod
+**SBSE 0.3.0-preview.2** identifies a development package, not an in-game mod
 release. The scripting API remains pre-alpha. A unified product preview contains
 the original desktop and native menu previews, core services, SDK/test examples,
 documentation and tests. It does not contain Slotbound code, images, any
@@ -20,7 +20,7 @@ py -3.13 tools/build_preview.py --build (Join-Path $buildRoot "second")
 py -3.13 tools/build_preview.py --compare-dirs (Join-Path $buildRoot "first") (Join-Path $buildRoot "second")
 ```
 
-Each output contains `SBSE-0.3.0-preview.1.zip` and its external
+Each output contains `SBSE-0.3.0-preview.2.zip` and its external
 `.sha256` checksum. The ZIP contains a single versioned source folder with
 a per-file checksum manifest. The verifier checks each member, the
 canonical ZIP byte layout, the explicit source allowlist, the denied-runtime marker,

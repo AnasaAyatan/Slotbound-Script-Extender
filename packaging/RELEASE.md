@@ -1,18 +1,17 @@
-## Lua host integration preview
+## Lua startup module and Windows test
 
-**Requires a compatible Lua host for in-game features.** The ordinary Steam
-build 27477013 still supports the external manager only. No game-side launch
-has been verified on that build. The published v1 host targets 27012123.
+**The regular Steam game still has no verified call to SBSE.** This preview
+does not enable gameplay mods on a stock installation.
 
-- The Windows manager adds **In-game Lua** and exports selected packages,
-  dependencies and settings into one file.
-- The separate **sbse.lua** asset is an example profile with Field provisions.
-  Earn kits from waves and vouchers from spins. Open the host's F7 menu to
-  spend them. A cooperating LÖVE developer build can use the F10 interface.
-- The add-on includes no launcher, DLLs or game files. Use a separate offline
-  test profile. Effects are opt-in and can autosave.
-
-Extract the Windows ZIP outside Steam and run **Start-SBSE.cmd** with standard
-64-bit Python 3.13, Tk and the py launcher installed. Read **docs/game-addon.md**
-for prerequisites, tests and removal. Exported Lua runs inside the host with
-no process timeout. Install trusted packages only.
+- The Windows ZIP includes the manager, export tool and PowerShell 5.1
+  test for the installed Lua library on Steam build 27477013.
+- Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\Test-SBSEGameLoader.ps1`
+  from the extracted folder. It needs 64-bit Python 3.13 and the py launcher.
+  It uses simulated gameplay in a separate process and leaves Steam files
+  and saves alone. See [test results and host setup](https://github.com/AnasaAyatan/Slotbound-Script-Extender/blob/v0.3.0-preview.2/docs/game-loader.md).
+- `sbse_loader.lua` is the startup module for a cooperating developer build.
+  `sbse.lua` is the optional Field provisions profile. These files require
+  a Lua entry point. Do not place either file in the retail game folder.
+- For the existing API v1 host or the developer F10 menu, see
+  [the add-on guide](https://github.com/AnasaAyatan/Slotbound-Script-Extender/blob/v0.3.0-preview.2/docs/game-addon.md).
+  Only run trusted Lua in a separate offline test profile.

@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 0.3.0-preview.2
+
+- Add a source-level startup module for a cooperating Slotbound build. Check
+  session identity and the host's approval of the exact profile before loading.
+- Add Windows PowerShell 5.1 tests for the installed interpreter, startup,
+  simulated events, F10, item use, isolation loss and shutdown.
+- Keep Steam build 27477013 classified as having no verified startup call.
+
 ## 0.3.0-preview.1
 
 - Export reviewed manager profiles for Lua API v1 and cooperating LÖVE builds.

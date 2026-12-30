@@ -62,7 +62,7 @@ def bundle(manager: Manager):
         p["version"] = row["version"]
         p["setting"] = "mod_" + hashlib.sha256(p["id"].encode()).hexdigest()[:24]
     lines = [
-        "-- SBSE 0.3.0-preview.1 / trusted in-game profile",
+        "-- SBSE 0.3.0-preview.2 / trusted in-game profile",
         "local modules = {}",
         "local function require(name) return assert(modules[name], 'Unknown SBSE module') end",
     ]

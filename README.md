@@ -2,7 +2,7 @@
 
 ## In-game Lua preview 0.3.0
 
-[Get the manager preview and starter add-on](https://github.com/AnasaAyatan/Slotbound-Script-Extender/releases/tag/v0.3.0-preview.1)
+[Get the manager preview and starter add-on](https://github.com/AnasaAyatan/Slotbound-Script-Extender/releases/tag/v0.3.0-preview.2)
 
 Export a reviewed mod profile as a single Lua add-on. The **Field provisions**
 example earns kits at wave start and reel vouchers from completed spins.
@@ -11,8 +11,10 @@ build. Read the [host requirements and installation guide](docs/game-addon.md).
 
 **Ordinary Steam build 27477013 has no verified in-game entry point.**
 The community API v1 release targets a different build (27012123).
-The preview supplies an add-on and an explicit source integration. It
-does not install a loader or change the Steam installation. Live gameplay
+[Test the loader with Windows PowerShell 5.1](docs/game-loader.md) using the
+installed Lua library in a separate process. The preview supplies a Lua
+startup module for a cooperating build. It
+does not modify the Steam installation. Live gameplay
 on 27477013 remains unverified.
 
 ## Stable Companion 0.2.0
