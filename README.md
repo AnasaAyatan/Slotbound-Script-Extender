@@ -9,13 +9,11 @@ example earns kits at wave start and reel vouchers from completed spins.
 Use the host's native F7 menu, or the F10 menu in a cooperating LÖVE source
 build. Read the [host requirements and installation guide](docs/game-addon.md).
 
-**Ordinary Steam build 27477013 has no verified in-game entry point.**
-The community API v1 release targets a different build (27012123).
-[Test the loader with Windows PowerShell 5.1](docs/game-loader.md) using the
-installed Lua library in a separate process. The preview supplies a Lua
-startup module for a cooperating build. It
-does not modify the Steam installation. Live gameplay
-on 27477013 remains unverified.
+**Steam build 27477013 can run the external Companion. In-game Lua still
+requires a startup call from the game.** The [Windows loader test](docs/game-loader.md)
+passed with the installed LuaJIT library in a separate process.
+[See the Windows test record](https://github.com/AnasaAyatan/Slotbound-Script-Extender/blob/main/docs/verification/preview-0.3.0-preview.2.md).
+The community API v1 release targets build 27012123.
 
 ## Stable Companion 0.2.0
 

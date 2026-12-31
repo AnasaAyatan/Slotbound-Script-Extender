@@ -1,8 +1,7 @@
 # SBSE startup loader and Windows test
 
 **Standard Steam installs cannot start this module on their own.** Build
-27477013 uses a compatible Lua interpreter according to the recorded ABI
-check. The game has no verified call to this loader. A successful interpreter
+27477013 passed the [independent loader check on Windows](https://github.com/AnasaAyatan/Slotbound-Script-Extender/blob/main/docs/verification/preview-0.3.0-preview.2.md). The game has no verified call to this loader. A successful interpreter
 test does not make F10 available inside a normal Steam session.
 
 ## On a Windows PC with the regular Steam game
@@ -40,7 +39,8 @@ For a machine without Slotbound, add `-SelfTest` to use the packaged Lua
 ## For the game developer
 
 The missing step is a Lua startup call in an opt-in mod build. This module
-targets the 27477013 state layout and LÖVE 11.5. The host supplies its actual
+checks for build ID 27477013 and LÖVE 11.5. The actual state layout of
+this build remains unverified. The host supplies its actual
 application and build IDs. A new build requires review. The IDs are
 compatibility inputs and cannot establish trust on their own.
 
@@ -88,3 +88,37 @@ completed spins, both items, a quit veto and a normal exit. Verify the
 unmodded save files separately. Record the actual build and observed
 results before advertising support. The LÖVE and Windows tests in this
 repository use fixtures and cannot replace that final game test.
+
+## First live check with item effects blocked
+
+For this check the developer supplies two read-only callbacks. The
+`readState` callback returns a fresh plain table with phase, stage, wave,
+active, ended, battling and spinning. The `readRunId` callback returns a
+stable identifier that changes when a new run begins. The example omits
+the writable world table and rejects all item effects, even if someone
+enables the item switch in the menu. It still runs the approved Lua
+profile in the host process. Use the reviewed starter only.
+
+```lua
+local loader = require("sbse_loader")
+local function startObserver(appId, buildId, isIsolated, readState, readRunId)
+    local starter = "88c383f3c1ef1e6045b424a26380841093a0b0a8c3b44971a93fadf73e3dd665"
+    return loader.start({
+        appid = tostring(appId),
+        build_id = tostring(buildId),
+        isolated = isIsolated,
+        approve = function(digest) return digest == starter end,
+        state = readState,
+        run_id = readRunId,
+        apply = function() return false, "Observation only" end
+    })
+end
+```
+
+Use this function instead of `startMods` in the test build. Close the
+external Companion first. Call `startObserver` once after the host has
+initialized its callbacks and check the returned UI or failure reason.
+Compare `ui.report().runtime.observed` before and after a real wave start
+and three complete spins. The expected changes are one wave, three spins
+and zero items used. Check that F10 pauses and resumes the host and that
+an attempted use leaves the charge intact. Call `loader.stop()` on exit.

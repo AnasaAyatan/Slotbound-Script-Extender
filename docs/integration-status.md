@@ -1,4 +1,13 @@
-# Slotbound integration status (2026-12-21)
+# Slotbound integration status
+
+## Windows loader check on 2026-12-30
+
+The installed LuaJIT library passed the independent loader test for build
+27477013. The next step requires a game-owned startup call. See the
+[Windows verification record](https://github.com/AnasaAyatan/Slotbound-Script-Extender/blob/main/docs/verification/preview-0.3.0-preview.2.md)
+and the [host integration guide](game-loader.md#for-the-game-developer).
+
+## Historical assessment from 2026-12-21
 
 SBSE currently has original, isolated desktop and native LÖVE manager previews,
 compatible with the tested development environment. The user's native Windows
