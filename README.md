@@ -43,6 +43,11 @@ profile once, then launch directly from Steam and press F10 without opening
 the manager. An owned persistent Lovely loader and reviewed, effect-blocked
 snapshot are installed; update or remove them explicitly in the manager.
 See [direct Steam auto-load](docs/retail-lovely-trial.md#direct-steam-auto-load-retail-preview-5).
+Retail preview 6 adds optional **Enable local cheats** to direct Steam
+auto-load. It backs up recognized normal save files and enables the bounded
+cheat controls only after in-game confirmation for offline local/unranked
+play. No prior isolated receipt is needed for this local-save mode; earned
+item effects remain isolated-only. Actual retail writes are not yet validated.
 The published preview.2 download is unchanged. The separate retail preview
 builder creates portable/locally installable Windows artifacts with native
 launch, typed mod settings and explicit owned-loader recovery. Python 3.13

@@ -278,6 +278,17 @@ class RetailTrialTests(unittest.TestCase):
                     bundle=retail.build_observer("fixture",ev,payload["packages"],profile=summary["profile"],
                                                 starter=False,isolated=allow,allow_effects=allow)
                     self.assertTrue(cheat(bundle,str(ev),allow))
+                direct_root=Path(temp)/"direct";direct_root.mkdir()
+                from src.manager.controller import Manager
+                from src.runtime.game_export import add_cheats,add_starter
+                from src.runtime.package_runner import review
+                manager=Manager(direct_root/"state");add_cheats(manager);add_starter(manager)
+                summary,payload=review(manager,"luajit21")
+                ev=direct_root/"receipt.txt";approved=direct_root/"normal-save"
+                direct_bundle=retail.build_observer("fixture",ev,payload["packages"],
+                    profile=summary["profile"],starter=False,direct_save_dir=approved)
+                direct_fixture=vm.execute((retail.ROOT/"tests/lua/test_retail_direct_cheats.lua").read_bytes())
+                self.assertTrue(direct_fixture(direct_bundle,str(ev),str(approved)))
                 effects = vm.execute((retail.ROOT/"tests/lua/test_retail_effects.lua").read_bytes())
                 self.assertTrue(effects((retail.SDK/"observer.lua").read_bytes(),
                                         (retail.SDK/"isolation.lua").read_bytes()))

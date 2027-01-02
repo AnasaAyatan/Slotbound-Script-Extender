@@ -1,7 +1,8 @@
-"""Opt-in, effect-blocked Steam startup using Lovely's default Windows mods path.
+"""Opt-in Steam startup using Lovely's default Windows mods path.
 
-No Steam configuration or save edits. Only this manager's exact loader and
-profile snapshot can be removed; an ownership record precedes publication.
+Normal startup is read-only. An explicitly approved local-cheat snapshot
+can use the selected normal save directory, after a recognized-save backup.
+Only this manager's exact loader and profile snapshot can be removed.
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ import urllib.request
 from zipfile import ZipFile
 
 from src.compatibility import check
+from src.core.save_backup import SaveBackups
 from src.runtime.game_export import literal
 from src.runtime.native_trial import game_closed
 from .retail_runs import (RetailRuns, archive_bytes, checked, read_json,
@@ -127,7 +129,7 @@ def _archive_dll(runs):
     return dll
 
 
-def _observer(report, payload, baseline, manifest, evidence, token):
+def _observer(report, payload, baseline, manifest, evidence, token, direct_save_dir=None):
     from tools.prepare_retail import build_observer, SDK, BUILD
     game = Path(baseline["game_directory"])
     files = []
@@ -166,7 +168,7 @@ mark("guard_ok")
     packages = [dict(p, version=versions[p["id"]]) for p in payload["packages"]]
     return preamble.encode("utf-8") + build_observer(
         token, evidence, packages, profile=report["profile"], starter=False,
-        isolated=False, allow_effects=False)
+        isolated=False, allow_effects=False,direct_save_dir=direct_save_dir)
 
 
 class SteamAutoload:
@@ -187,7 +189,7 @@ class SteamAutoload:
         manifest = checked(Path(row["manifest"]))
         game = checked(Path(row["game"]))
         target = mods_directory(check_override=False) / "SBSE"
-        if (row.get("schema") != 1 or row.get("effects_allowed") is not False
+        if (row.get("schema") != 1 or type(row.get("effects_allowed")) is not bool
                 or row.get("loader_sha256") != DLL_SHA or row.get("target") != str(target)
                 or not manifest.is_absolute() or not game.is_absolute()
                 or manifest.name != "appmanifest_4459590.acf"
@@ -203,6 +205,14 @@ class SteamAutoload:
                        for h in row["files"].values())
                 or not isinstance(row.get("loader_identity"), dict)):
             raise ValueError("Invalid or relocated Steam auto-load ownership record")
+        if row["effects_allowed"]:
+            if (row.get("mode")!="direct-local-cheats" or not isinstance(row.get("direct_save_dir"),str)
+                    or not Path(row["direct_save_dir"]).is_absolute()
+                    or not isinstance(row.get("save_backup"),str)
+                    or not re.fullmatch(r"[a-f0-9]{32}",row["save_backup"])):
+                raise ValueError("Invalid local cheat ownership record")
+        elif row.get("mode","observation")!="observation":
+            raise ValueError("Invalid observation ownership record")
         return row
 
     def _verify_target(self, row, *, allow_missing=False):
@@ -253,7 +263,8 @@ class SteamAutoload:
                 latest = "Last recorded startup: build check began"
         except FileNotFoundError:
             pass
-        return {**row, "status": "Installed (effect-blocked)", "latest": latest}
+        mode = "Installed (local cheats, initially off)" if row["effects_allowed"] else "Installed (effect-blocked)"
+        return {**row, "status": mode, "latest": latest}
 
     def _remove(self, row):
         # Loader first: disable automatic execution even if the mod snapshot
@@ -284,14 +295,26 @@ class SteamAutoload:
             self._remove(row)
         return {"status": "Disabled", "profile": row["profile"]}
 
-    def enable(self, report):
+    def enable(self, report, *, direct_save_dir=None, confirm_local=False):
         from tools.prepare_retail import review_profile, SDK, BUILD
+        direct = direct_save_dir is not None
+        if direct and confirm_local is not True:
+            raise ValueError("Explicit local/offline cheat approval required")
+        if not direct and confirm_local:
+            raise ValueError("Local cheats require an explicit normal save directory")
         if not is_windows() or not game_closed():
             raise ValueError("Close Slotbound; Steam auto-load requires Windows")
         manifest = checked(Path(report["manifest"]).absolute())
         summary, payload = review_profile(self.state, manifest)
         if report != summary or summary["build_id"] != BUILD:
             raise ValueError("Profile changed; review it again")
+        if direct:
+            if "sbse.cheats" not in [p["id"] for p in summary["packages"]]:
+                raise ValueError("Add and request the SBSE Cheats package first")
+            direct_save_dir = checked(Path(direct_save_dir).absolute())
+            if not checked(direct_save_dir / "save_fallback.dat").is_file():
+                raise ValueError("Select the actual normal Slotbound save directory containing save_fallback.dat")
+            direct_save_dir = direct_save_dir.resolve(strict=True)
         base = check.inspect(manifest)
         if base["status"] != "baseline_match" or base["build_id"] != BUILD:
             raise ValueError("Only reviewed Steam build " + BUILD + " is supported")
@@ -312,7 +335,7 @@ class SteamAutoload:
         dll = _archive_dll(self.runs)
         token = secrets.token_hex(16)
         self.root.mkdir(parents=True, exist_ok=True)
-        observer = _observer(summary, payload, base, manifest, self.evidence, token)
+        observer = _observer(summary, payload, base, manifest, self.evidence, token,direct_save_dir)
         files = {"lovely.toml": (SDK / "lovely.toml").read_bytes(), "observer.lua": observer}
         with install_lock(game):
             if self._owned() != old or check.inspect(manifest) != base or review_profile(self.state, manifest)[0] != summary:
@@ -322,6 +345,13 @@ class SteamAutoload:
             _verify_mod_root(mods, bool(old))
             if not game_closed():
                 raise ValueError("Close Slotbound")
+            backup = None
+            if direct:
+                storage=SaveBackups(self.state)
+                backup=storage.create(direct_save_dir,confirm_closed=True)["snapshot"]
+                storage.verify(backup)
+                if not game_closed():
+                    raise ValueError("Slotbound opened while backing up saves")
             if old:
                 self._remove(old)
             if _exists(target):
@@ -336,9 +366,12 @@ class SteamAutoload:
                     raise ValueError("Staged loader changed")
                 row = dict(schema=1, manifest=str(manifest), game=str(game), target=str(target),
                            build_id=BUILD, profile=summary["profile"], packages=summary["packages"],
-                           approval_sha256=summary["approval_sha256"], effects_allowed=False,
+                           approval_sha256=summary["approval_sha256"], effects_allowed=direct,
+                           mode="direct-local-cheats" if direct else "observation",
                            token=token, loader_sha256=DLL_SHA, loader_identity=_identity(staged),
                            files={name: sha256(data).hexdigest() for name,data in files.items()})
+                if direct:
+                    row.update(direct_save_dir=str(direct_save_dir),save_backup=backup)
                 # Record before publication, allowing recovery after interruption.
                 with tempfile.TemporaryDirectory(dir=mods.parent, prefix=".sbse-profile-") as profile_tmp:
                     staged_profile = Path(profile_tmp) / "SBSE"

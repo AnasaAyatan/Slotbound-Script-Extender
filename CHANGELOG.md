@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## 0.3.0-retail-preview.6 (development)
+
+- Added explicitly approved direct-Steam local cheat mode with recognized-save backup and live approved-save path checks. No prior isolated receipt is required for the seven bounded cheats; normal auto-load remains observation-only and inventory effects remain isolated-only.
+- Direct Steam native F10 and cheat-menu rendering were observed in retail Windows. Actual local cheat writes remain candidate behavior; regression fixtures test the activation, write gates, save path loss and run reset.
+
 ## 0.3.0-retail-preview.5 (development)
 
 - Added opt-in Steam auto-load, explicit approved-profile replacement and owned-loader removal/recovery. Direct Steam launches remain effect-blocked.

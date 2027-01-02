@@ -97,6 +97,11 @@ credits, HP or isolated identity. The published preview remains unchanged.
 ## Optional cheat controls
 
 The retail adapter now advertises `caps.cheats` separately from item effects.
+The direct local-cheat mode uses a distinct runtime gate with approved normal
+save-directory checks. `caps.cheats_enabled` reports whether cheat commands
+are armed; `caps.effects_enabled` remains the inventory item-effect permission.
+Normal auto-load is observation-only; isolated item effects still require
+the original receipt and identity checks.
 The built-in `sbse.cheats` package registers controls during load with
 `api.register_cheat(key, label, kind, amount)`. Only the native menu can invoke
 a registered control; item awards are unaffected. The `cheat.used` event

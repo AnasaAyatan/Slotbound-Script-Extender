@@ -25,7 +25,9 @@ MODULES = ("runtime/sbse_runtime", "runtime/package_host", "runtime/game_session
 
 
 def build_observer(token: str, evidence: Path, packages=None, *, profile="Retail observation",
-                   starter=True, isolated=False, allow_effects=False) -> bytes:
+                   starter=True, isolated=False, allow_effects=False, direct_save_dir=None) -> bytes:
+    if direct_save_dir is not None and (isolated or allow_effects):
+        raise ValueError("Direct local cheats and isolated effects are separate modes")
     if packages is None:
         with TemporaryDirectory(prefix="SBSE-retail-review-") as temp:
             manager = Manager(Path(temp) / "state")
@@ -45,12 +47,14 @@ def build_observer(token: str, evidence: Path, packages=None, *, profile="Retail
     for module in MODULES:
         parts += [f'modules["{module.split("/")[-1]}"]=(function()',
                   (ROOT / "src" / (module + ".lua")).read_text(encoding="utf-8-sig"), "end)()"]
+    options = dict(profile=profile, starter=starter, isolated=isolated, allow_effects=allow_effects)
+    if direct_save_dir is not None:
+        options.update(direct_cheats=True, direct_save_dir=str(direct_save_dir))
     parts += ["local Observer=(function()", (SDK / "observer.lua").read_text(encoding="utf-8"), "end)()",
               "local packages=" + literal(packages),
               "local evidence=" + literal(str(evidence)),
               "local token=" + literal(token),
-              "local options=" + literal(dict(profile=profile, starter=starter,
-                                               isolated=isolated, allow_effects=allow_effects)),
+              "local options=" + literal(options),
               "options.guard=isolation_guard",
               r"""local function emit(kind,count,detail)
     local f=assert(io.open(evidence,"ab"))

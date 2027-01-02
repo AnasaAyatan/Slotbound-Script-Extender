@@ -312,12 +312,45 @@ or changed files are retained. If recovery removes the loader but refuses a
 changed snapshot, the loader is disabled and the modified files remain for
 manual review. Disable auto-load before managed or isolated launches.
 
-Direct Steam startup is effect-blocked. It records no isolated effects proof.
+Default direct Steam startup is effect-blocked. Retail Windows screenshots
+confirmed installation, normal Steam startup, native F10 in a match and
+the installed cheat controls at title in blocked mode. No effect-use result
+or isolated proof was established.
 At each SBSE startup, the original Lua guard checks the executable location,
 Steam build and all five reviewed fingerprints using LÖVE's SHA-256 API.
 If checks fail, no SBSE package code is loaded and no callbacks are installed.
 The pinned Lovely DLL still loads before this guard and is not guaranteed
 compatible with future game/engine versions; disable auto-load before an
 update when possible. The guard reads the reviewed files at startup and can
-increase launch time. The default-path setup is tested with synthetic files;
-first real retail Windows startup remains unverified.
+increase launch time. The default-path setup is tested with synthetic files and native F10 was
+observed in a direct retail Windows launch. Actual gameplay effects remain
+unverified.
+
+
+## Direct local cheats (retail preview 6)
+
+Open the Steam auto-load page and choose **Enable local cheats**, not the
+ordinary observation button. It requires the requested SBSE Cheats package,
+explicit approval, an actual normal save directory containing
+save_fallback.dat, and a checksum-verified backup of its recognized save
+files. The owner record distinguishes this approved mode. Existing preview 5
+installations can be replaced without reinstalling mods or profiles.
+
+Launch directly through Steam in Offline Mode, disconnected, local/unranked
+play only. Press F10 then Tab, select Mode and press Enter twice. The first
+press displays the normal-save warning; the second confirms the operator's
+offline/local use. Moving selection or closing the menu cancels incomplete
+confirmation. The bounded cheat commands become available in appropriate
+live phases; the expected normal save directory and callback integrity
+are checked again at each mutation. Returning to title, ending the run,
+losing callback integrity or a mismatched save path disarms the controls.
+Inventory item effects remain isolated-only. The default auto-load button
+can replace this snapshot with observation mode; Disable / recover removes
+the owned loader and snapshot while retaining the backup and normal saves.
+After changing mod selection or settings, reapprove with the local-cheats
+button to keep local cheat access.
+
+No Steam online-status check or isolation is asserted. The game can autosave
+changed values to normal saves, and cloud, achievement or leaderboard
+activity is not isolated. Do not use modified runs online or for ranking.
+Actual retail effect semantics have not yet been verified.

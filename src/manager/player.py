@@ -102,15 +102,18 @@ class Player(ManagerWindow):
             ttk.Label(auto, text="Install the persistent loader and the current reviewed profile once. "
                 "Then launch Slotbound normally through Steam; the manager can stay closed. "
                 "To change mods or their settings, approve an updated snapshot here. "
+                "For offline local play, Enable local cheats backs up recognized saves and stages the cheat menu. "
                 "Disable before a temporary or isolated launch.",
                 style="Muted.TLabel", wraplength=780, justify="left").grid(row=1,column=0,sticky="w",pady=(0,10))
             self._buttons(auto, [("Enable / update Steam auto-load",self.enable_autoload),
+                                 ("Enable local cheats",lambda: self.enable_autoload(direct=True)),
                                  ("Disable / recover",self.disable_autoload),
                                  ("Refresh status",self.refresh_autoload)], row=2)
             self.auto_status = ttk.Label(auto,text="",style="Muted.TLabel",wraplength=780)
             self.auto_status.grid(row=3,column=0,sticky="w",pady=(10,6))
             self.auto_detail = self._text(auto,row=4,height=8)
-            ttk.Label(auto,text="Only trusted Lua packages. Gameplay effects are blocked in direct Steam mode. "
+            ttk.Label(auto,text="Only trusted Lua packages. Local cheats can modify normal saves; "
+                "use Steam Offline Mode, disconnected, in local/unranked play only. SBSE cannot verify Steam's online status. "
                 "Do not add other Lovely mods to the default folder. Existing Steam launch options "
                 "such as --vanilla or --mod-dir can override auto-load.",
                 style="Safety.TLabel",wraplength=780,justify="left").grid(row=5,column=0,sticky="w",pady=8)
@@ -176,8 +179,8 @@ class Player(ManagerWindow):
     def add_cheats(self):
         if messagebox.askyesno("Add optional cheat menu?",
                 "This adds the SBSE Cheats mod to the active profile. In normal retail play "
-                "its controls are blocked. Actual effects require an approved offline isolated "
-                "effects session and explicit activation in F10. Continue?",
+                "its controls are blocked. Use Steam auto-load / Enable local cheats for normal offline saves, "
+                "or an approved isolated effects session; activate explicitly in F10. Continue?",
                 parent=self.root, default="no"):
             self._action("Add Cheat menu", lambda: game_export.add_cheats(self.manager))
 
@@ -190,13 +193,17 @@ class Player(ManagerWindow):
                 detail = (f"Approved profile: {result['profile']}\nBuild: {result['build_id']}\n"
                           f"{result.get('latest', '')}\n\n{packages}\n\n"
                           f"Mods folder: {result['target']}\nGame: {result['game']}")
+                if result.get("effects_allowed"):
+                    detail += (f"\nNormal saves: {result['direct_save_dir']}\n"
+                               f"Verified backup: {result['save_backup']}\n"
+                               "In F10 / Cheats, select Mode and press Enter twice to confirm offline/local play.")
             else:
                 detail = "Select or add native mods under In-game Lua / Mods, then enable Steam auto-load."
             self._write(self.auto_detail, detail)
         except (*ERRORS, tk.TclError) as exc:
             self.auto_status.configure(text="Auto-load status unavailable: " + str(exc))
 
-    def enable_autoload(self):
+    def enable_autoload(self, direct=False):
         try:
             if not self.autoload or os.name != "nt":
                 raise ValueError("Steam auto-load requires Windows")
@@ -206,20 +213,43 @@ class Player(ManagerWindow):
             chosen = self.manager.compatibility.get("manifest")
             report, _ = review_profile(self.manager.root, Path(chosen).absolute() if chosen else None)
             mods = "\n".join(f"{p['id']}  {p['version']}  {p['content_sha256'][:12]}" for p in report["packages"])
-            if not messagebox.askyesno("Enable persistent Steam loader?",
+            save_dir = None
+            if direct:
+                if "sbse.cheats" not in [p["id"] for p in report["packages"]]:
+                    raise ValueError("Add and request SBSE Cheats in In-game Lua first")
+                appdata = Path(os.environ["APPDATA"]) if os.environ.get("APPDATA") else None
+                candidates = [base / name for base in (appdata, appdata / "LOVE")
+                              for name in ("Slotbound_full","Slotbound")
+                              if (base / name / "save_fallback.dat").is_file()] if appdata else []
+                if len(candidates)==1:
+                    save_dir = str(candidates[0])
+                else:
+                    save_dir = filedialog.askdirectory(title="Select normal Slotbound save folder containing save_fallback.dat",
+                        initialdir=str(appdata) if appdata else None,parent=self.root,mustexist=True)
+                    if not save_dir:
+                        return
+                warning = (f"Normal save folder: {save_dir}\n\n"
+                           "This experimental mode writes to your normal run and may autosave. "
+                           "A checksum-verified backup of recognized save files will be created now. "
+                           "Use Steam Offline Mode, disconnected, local/unranked play only. SBSE cannot verify offline status "
+                           "or guarantee Steam Cloud, achievements, or leaderboard isolation. "
+                           "No item effects; cheats start OFF each launch and require explicit F10 confirmation.")
+            else:
+                warning = "Effects remain blocked. Disable here to remove the exact owned DLL and snapshot."
+            if not messagebox.askyesno("Enable direct local cheats?" if direct else "Enable persistent Steam loader?",
                     f"Approve profile: {report['profile']}\n\n{mods}\n\n"
                     "Close Slotbound and keep it closed during setup. This installs the pinned Lovely DLL "
                     "and a reviewed profile into Lovely's default mod folder. It will load this snapshot "
                     "on future Steam launches, even with SBSE closed. Only trust the listed scripts. "
-                    "Effects remain blocked. Disable here to remove the exact owned DLL and snapshot.",
-                    parent=self.root,default="no"):
+                    + warning, parent=self.root,default="no"):
                 return
             if self.session:
                 self.end_session()
             self.message.set("Installing reviewed Steam auto-load snapshot…")
             self.root.update_idletasks()
-            self.autoload.enable(report)
-            self.message.set("Steam auto-load installed. Launch Slotbound normally and press F10.")
+            self.autoload.enable(report,direct_save_dir=save_dir,confirm_local=direct)
+            self.message.set("Local cheats installed. Launch through Steam Offline Mode; use F10 / Cheats."
+                             if direct else "Steam auto-load installed. Launch Slotbound normally and press F10.")
         except (*ERRORS, subprocess.SubprocessError, tk.TclError) as exc:
             messagebox.showerror("Steam auto-load not installed",str(exc),parent=self.root)
         finally:

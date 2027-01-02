@@ -4,6 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import os
+import json
 import unittest
 from unittest.mock import patch
 from src.compatibility import check
@@ -140,6 +141,53 @@ class SteamAutoloadTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"LOVELY_MOD_DIR"):
                 self.enable()
             self.service.disable()
+        self.assertFalse(self.dll.exists())
+
+    def test_local_cheats_require_confirmation_package_and_backup(self):
+        saves=self.root/"appdata/Slotbound_full"
+        saves.mkdir(parents=True)
+        data=saves/"save_fallback.dat"
+        data.write_bytes(b"normal save fixture")
+        with self.assertRaisesRegex(ValueError,"approval"):
+            self.service.enable(self.review()[0],direct_save_dir=saves)
+        with self.assertRaisesRegex(ValueError,"SBSE Cheats"):
+            self.service.enable(self.review()[0],direct_save_dir=saves,confirm_local=True)
+        add_cheats(self.manager)
+        result=self.service.enable(self.review()[0],direct_save_dir=saves,confirm_local=True)
+        self.assertTrue(result["effects_allowed"])
+        self.assertEqual(result["mode"],"direct-local-cheats")
+        self.assertEqual(result["direct_save_dir"],str(saves.resolve()))
+        self.assertIn("initially off",result["status"])
+        from src.core.save_backup import SaveBackups
+        verified=SaveBackups(self.manager.root).verify(result["save_backup"])
+        self.assertEqual(verified["files"]["save_fallback.dat"]["sha256"],sha256(data.read_bytes()).hexdigest())
+        self.assertIn(b'["direct_cheats"]=true',(self.target/"observer.lua").read_bytes())
+        self.assertIn(b'["isolated"]=false',(self.target/"observer.lua").read_bytes())
+        self.assertEqual(data.read_bytes(),b"normal save fixture")
+        # Default button reverts to observation and retains the verified backup.
+        normal=self.enable()
+        self.assertFalse(normal["effects_allowed"])
+        self.assertNotIn(b'["direct_cheats"]=true',(self.target/"observer.lua").read_bytes())
+        SaveBackups(self.manager.root).verify(result["save_backup"])
+        self.service.disable()
+
+    def test_preview5_owner_record_is_upgradeable(self):
+        self.enable()
+        owner=json.loads(self.service.owner.read_text())
+        owner.pop("mode",None)
+        self.service.owner.write_text(json.dumps(owner))
+        self.assertEqual(self.service.status()["status"],"Installed (effect-blocked)")
+        add_cheats(self.manager)
+        saves=self.root/"appdata/Slotbound_full";saves.mkdir(parents=True)
+        (saves/"save_fallback.dat").write_bytes(b"save")
+        upgraded=self.service.enable(self.review()[0],direct_save_dir=saves,confirm_local=True)
+        self.assertTrue(upgraded["effects_allowed"])
+        self.service.disable()
+
+    def test_local_missing_save_refused(self):
+        add_cheats(self.manager)
+        with self.assertRaisesRegex(ValueError,"save_fallback.dat"):
+            self.service.enable(self.review()[0],direct_save_dir=self.root/"missing",confirm_local=True)
         self.assertFalse(self.dll.exists())
 
     def test_guard_checks_every_reviewed_file_and_fails_closed(self):

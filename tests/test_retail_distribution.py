@@ -56,6 +56,7 @@ for add in (add_starter,add_metrics,add_quartermaster,add_cheats): add(m)
 summary,payload=review(m,'luajit21')
 assert len(payload['packages'])==4
 assert b'register_cheat' in build_observer('fixture',Path(sys.argv[1])/'evidence.txt',payload['packages'])
+assert b'["direct_cheats"]=true' in build_observer('fixture',Path(sys.argv[1])/'evidence.txt',payload['packages'],direct_save_dir=Path(sys.argv[1])/'save')
 from src.manager.retail_runs import RetailRuns
 assert RetailRuns(m.root)
 from src.manager.steam_autoload import SteamAutoload

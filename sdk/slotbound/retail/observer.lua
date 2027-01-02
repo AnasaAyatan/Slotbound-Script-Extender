@@ -1,5 +1,5 @@
--- Build-specific retail adapter. Observation by default; limited writes
--- require an independently checked offline, isolated save identity.
+-- Build-specific retail adapter. Observation by default. Isolated item effects
+-- and explicitly approved local-save cheat controls have separate gates.
 local Observer = {}
 local function integer(n)
     return type(n)=="number" and n==n and n>=0 and n<math.huge and n%1==0
@@ -39,8 +39,8 @@ end
 -- gates independently govern whether a player may use an earned item.
 Observer.effect_kinds={heal_allies={descriptor=true},free_spins={descriptor=true,maximum=5},
                        grant_coins={descriptor=true,maximum=100}}
--- Candidate field mappings. No stock-save mode or arbitrary raw setter is
--- offered: every command below has a fixed field, maximum and allowed phase.
+-- Candidate field mappings. No arbitrary raw setter is offered: every
+-- command has a fixed field, maximum and allowed phase.
 Observer.cheat_kinds={
     grant_coins={maximum=100},free_spins={maximum=5},heal_allies={},
     grant_essence={maximum=10},grant_rerolls={maximum=5},
@@ -82,7 +82,7 @@ end
 -- earned item; the isolated-session guard is checked again immediately before
 -- a bounded write. Unsupported/changed fields return failure without spending.
 function Observer.apply(world,effect,guard,amount)
-    if type(guard)~="function" or guard()~=true then return false,"Effects require an isolated session" end
+    if type(guard)~="function" or guard()~=true then return false,"Effect permission unavailable" end
     local now=Observer.read(world)
     if not now.active or now.ended then return false,"No active run" end
     if effect=="free_spins" or effect=="grant_coins" then
@@ -98,7 +98,7 @@ function Observer.apply(world,effect,guard,amount)
         if not integer(amount) or amount<1 or amount>maximum then return false,"Invalid reward amount" end
         local value=rawget(world,field)
         if not integer(value) or value>cap-amount then return false,"Resource field unavailable or at limit" end
-        if guard()~=true then return false,"Isolation check failed" end
+        if guard()~=true then return false,"Effect permission lost" end
         rawset(world,field,value+amount)
         return rawget(world,field)==value+amount,"Added "..amount..(isSpin and " spin credits" or " coins")
     elseif effect=="heal_allies" then
@@ -113,7 +113,7 @@ function Observer.apply(world,effect,guard,amount)
             if row.wounded then targets[#targets+1]={unit=rawget(allies,row.position),maximum=row.max_hp} end
         end
         if #targets==0 then return false,"No living wounded allies" end
-        if guard()~=true then return false,"Isolation check failed" end
+        if guard()~=true then return false,"Effect permission lost" end
         for _,t in ipairs(targets) do rawset(t.unit,"hp",t.maximum) end
         return true,"Healed "..#targets.." allies"
     end
@@ -126,7 +126,7 @@ function Observer.apply_cheat(world,kind,guard,amount)
     local spec=Observer.cheat_kinds[kind]
     if not spec or (spec.maximum and (not integer(amount) or amount<1 or amount>spec.maximum))
             or (not spec.maximum and amount~=nil) then return false,"Invalid cheat amount" end
-    if type(guard)~="function" or guard()~=true then return false,"Effects require an isolated session" end
+    if type(guard)~="function" or guard()~=true then return false,"Effect permission unavailable" end
     if kind=="grant_coins" or kind=="free_spins" or kind=="heal_allies" then
         local ok,msg=Observer.apply(world,kind,guard,amount)
         return ok,msg,ok==true
@@ -148,7 +148,7 @@ function Observer.apply_cheat(world,kind,guard,amount)
     if not integer(old) or old>cap then return false,"Resource field unavailable or at limit" end
     local value=spec.toggle and math.max(old,amount) or old+amount
     if value>cap then return false,"Resource limit reached" end
-    if guard()~=true then return false,"Isolation check failed" end
+    if guard()~=true then return false,"Effect permission lost" end
     if old==value then return true,"Minimum already maintained",false end
     rawset(world,field,value)
     local accepted=rawget(world,field)==value
@@ -159,7 +159,19 @@ end
 function Observer.boot(engine, world, packages, Session, Menu, emit, options)
     options=options or {}
     local isolated=options.isolated==true
-    local allowEffects=isolated and options.allow_effects==true
+    local isolatedEffects=isolated and options.allow_effects==true
+    local direct=not isolated and options.direct_cheats==true and type(options.direct_save_dir)=="string"
+    local allowEffects=isolatedEffects or direct
+    local function normalized(p)
+        return type(p)=="string" and p:gsub("\\","/"):gsub("/+$",""):lower() or nil
+    end
+    local function direct_save_ok()
+        if not direct then return true end
+        local fs=engine.filesystem
+        if type(fs)~="table" or type(fs.getSaveDirectory)~="function" then return false end
+        local ok,path=pcall(fs.getSaveDirectory)
+        return ok and normalized(path)~=nil and normalized(path)==normalized(options.direct_save_dir)
+    end
     local function identity_ok()
         return not isolated or (type(options.guard)=="table" and type(options.guard.valid)=="function"
             and options.guard.valid()==true)
@@ -176,6 +188,7 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
         local previous, owned, targets={}, {}, {}
         local session, menu, closed, snapshot, run, nw, ns, elapsed, completed
         local enabled, hud, effects={}, true, false
+        local pendingDirect=false
         local trace={loop_calls=0,update_calls=0,draw_calls=0,samples=0,fallback_samples=0,
             phase_menu=0,phase_spin=0,phase_battle=0,phase_other=0,reel_phase=0,
             reel_without_wave=0,reel_without_slot=0,raw_spin_high=0,raw_spin_rises=0,
@@ -233,25 +246,32 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                 observation_only=not allowEffects,
                 effect_kinds=Observer.effect_kinds, cheat_kinds=Observer.cheat_kinds, allied_roster=true,
                 available=function() return not closed and identity_ok() end,
-                isolated=function() return not closed and identity_ok() and allowEffects end,
+                isolated=function() return not closed and identity_ok() and isolatedEffects end,
+                write_session=function() return not closed and identity_ok() and allowEffects end,
                 state=function() return Observer.read(world) end,
                 menu=function() return menu.open end,
                 enabled=function(p) return enabled[p.id]~=false end,
                 effects=function()
-                    return effects and allowEffects and identity_ok()
+                    return effects and allowEffects and identity_ok() and direct_save_ok()
                         and callback_integrity()
                 end,
+                item_effects_supported=isolatedEffects,
+                item_effects=function()
+                    return effects and isolatedEffects and identity_ok() and callback_integrity()
+                end,
                 apply=function(effect,amount)
-                    if not (effects and allowEffects and identity_ok()
+                    if not (effects and isolatedEffects and identity_ok()
                         and callback_integrity()) then
                         return false,"Effects blocked: callback integrity required" end
-                    local accepted,message=Observer.apply(world,effect,identity_ok,amount)
+                    local accepted,message=Observer.apply(world,effect,function()
+                        return effects and isolatedEffects and identity_ok() and callback_integrity()
+                    end,amount)
                     if accepted then pcall(emit,"effect_"..effect,1) end
                     return accepted,message
                 end,
                 apply_cheat=function(kind,amount)
                     local function gate()
-                        return effects and allowEffects and identity_ok() and callback_integrity()
+                        return effects and allowEffects and identity_ok() and direct_save_ok() and callback_integrity()
                     end
                     if not gate() then return false,"Cheat effects blocked" end
                     local accepted,message,changed=Observer.apply_cheat(world,kind,gate,amount)
@@ -305,18 +325,36 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                 local status,r={},{}
                 for _,p in ipairs(report.plugins) do status[p.id]=p.status end
                 local function add(title,value,action) r[#r+1]={title,value,action} end
-                add("Mode",allowEffects and (effects and "Effects on" or "Effects off") or "Effects blocked",
-                    allowEffects and function()
-                        if not callback_integrity() then return false,"Effects blocked: callback integrity lost" end
-                        if not identity_ok() then return false,"Isolated identity lost" end
-                        effects=not effects
-                        if not effects then session.clear_cheats() end
-                        return true,effects and "Effects enabled" or "Effects disabled"
-                    end or nil)
+                local mode=allowEffects and (effects and "Effects on" or "Effects off") or "Effects blocked"
+                if direct then
+                    mode=not direct_save_ok() and "Save folder mismatch"
+                        or not callback_integrity() and "Effects blocked"
+                        or effects and "Local cheats on"
+                        or pendingDirect and "Confirm offline" or "Local cheats off"
+                end
+                add("Mode",mode,allowEffects and function()
+                    if not callback_integrity() then return false,"Effects blocked: callback integrity lost" end
+                    if not identity_ok() then return false,"Isolated identity lost" end
+                    if not direct_save_ok() then
+                        pendingDirect=false;effects=false;session.clear_cheats()
+                        return false,"Approved save folder does not match"
+                    end
+                    if direct and not effects and not pendingDirect then
+                        pendingDirect=true
+                        return false,"Local saves change. Enter again if offline."
+                    end
+                    pendingDirect=false
+                    effects=not effects
+                    if not effects then session.clear_cheats() end
+                    if direct then
+                        pcall(emit,effects and "direct_cheats_enabled" or "direct_cheats_disabled",1)
+                    end
+                    return true,effects and "Effects enabled" or "Effects disabled"
+                end or nil)
                 if menu.tab=="Cheats" then
                     local cheats=session.cheats()
                     local live=Observer.read(world)
-                    add("Session",allowEffects and "Offline disposable" or "Observation only")
+                    add("Session",direct and "Normal saves (local)" or isolatedEffects and "Offline disposable" or "Observation only")
                     add("Game phase",live.phase)
                     if #cheats==0 then
                         add("SBSE Cheats","Add / request in manager")
@@ -324,7 +362,7 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                         for _,control in ipairs(cheats) do
                             local key=control.key
                             local label=control.label..(control.amount and (" "..control.amount) or "")
-                            local value=not (allowEffects and effects and callback_integrity()) and "Blocked"
+                            local value=not (allowEffects and effects and direct_save_ok() and callback_integrity()) and "Blocked"
                                 or not live.active and "Start a run"
                                 or control.toggle and (control.enabled and "On" or "Off") or "Apply"
                             add(label,value,function() return session.cheat(key) end)
@@ -385,6 +423,7 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
             local function select_row(n, apply)
                 local list=rows()
                 if not list[n] then return end
+                if n~=1 then pendingDirect=false end
                 menu.selected=n
                 if apply and list[n][3] then
                     local _,message=list[n][3]()
@@ -395,6 +434,7 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
             end
             local function set_open(value)
                 menu.open=value
+                pendingDirect=false
                 menu.notice=value and not callback_integrity() and "Observation fallback: pause not verified" or ""
                 session.menu(value)
                 publish_health(session.report())
@@ -405,6 +445,11 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
             local function observe(dt,fromUpdate)
                 assert(identity_ok(),"Isolated save identity lost")
                 local now,identity,signals=Observer.read(world)
+                if direct and (not direct_save_ok() or (snapshot.active and
+                    (now.ended or now.phase=="menu" or now.phase=="gameover" or now.phase=="victory"))) then
+                    if effects then pcall(emit,"direct_cheats_disabled",1) end
+                    effects=false;pendingDirect=false;session.clear_cheats()
+                end
                 trace.samples=trace.samples+1
                 local bucket=now.phase=="menu" and "phase_menu" or now.phase=="spin" and "phase_spin"
                     or now.phase=="battle" and "phase_battle" or "phase_other"
@@ -488,9 +533,10 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                         if (key=="f10" or key=="escape") and not repeatKey then set_open(not menu.open)
                         elseif key=="tab" and not repeatKey then
                             menu.tab=menu.tab=="Mods" and "Cheats" or "Mods"
-                            menu.selected=1;menu.notice=""
+                            menu.selected=1;menu.notice="";pendingDirect=false
                         elseif key=="up" or key=="down" then
                             menu.selected=math.max(1,math.min(#rows(),menu.selected+(key=="up" and -1 or 1)))
+                            pendingDirect=false
                         elseif (key=="return" or key=="kpenter") and not repeatKey then
                             select_row(menu.selected,true)
                         end
@@ -510,7 +556,7 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                         if button==1 then
                             if menu.hit_tab(x,y) then
                                 menu.tab=menu.tab=="Mods" and "Cheats" or "Mods"
-                                menu.selected=1;menu.notice=""
+                                menu.selected=1;menu.notice="";pendingDirect=false
                             else select_row(menu.hit(x,y) or menu.selected,false) end
                         end
                     end)
@@ -564,7 +610,9 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                     guarded(observe,dt,false)
                     if snapshot.active then trace.fallback_active_samples=trace.fallback_active_samples+1 end
                 end
-                if not callback_integrity() then effects=false; session.clear_cheats() end
+                if not callback_integrity() or not direct_save_ok() then
+                    effects=false;pendingDirect=false;session.clear_cheats()
+                end
             end
             emit("ready")
         end

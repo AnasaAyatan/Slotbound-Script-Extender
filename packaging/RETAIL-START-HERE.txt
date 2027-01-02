@@ -1,4 +1,4 @@
-SBSE RETAIL PREVIEW 5 | SLOTBOUND STEAM BUILD 27477013
+SBSE RETAIL PREVIEW 6 | SLOTBOUND STEAM BUILD 27477013
 
 Prerequisites: Windows x64, standard Python 3.13 with Tk and the py launcher.
 No admin privileges needed. Extract the entire ZIP outside the Steam game
@@ -28,11 +28,29 @@ optional Steam launch option --disable-console hides it. Remove old --vanilla
 or --mod-dir overrides if present. Update the approved snapshot here whenever
 mod selection or settings change. Disable / recover removes only owned files
 and is required before temporary or isolated launches. Existing other loaders
-or mods are refused. Direct Steam mode never enables gameplay effects.
+or mods are refused. Normal auto-load is effect-blocked.
+
+OPTIONAL DIRECT LOCAL CHEATS:
+With the game closed, add/request SBSE Cheats in In-game Lua. Under Steam
+auto-load choose Enable local cheats instead of the ordinary enable button.
+Approve the profile and actual normal save folder (automatically suggested
+only if a unique recognized folder exists). SBSE backs up and verifies
+save_fallback.dat / save_fallback.bak when present. Launch directly through
+Steam Offline Mode, disconnected, local/unranked only. Open F10, Tab, select
+Mode and press Enter twice to confirm local/offline use. Start a run and
+apply the cheat commands in their allowed phases. No prior isolated receipt
+is required. Effects start off every launch and reset when the run ends.
+Normal progression may autosave modified values; only recognized save files
+were backed up. SBSE cannot verify Steam online status or isolate Steam
+Cloud, achievements, leaderboards or third-party scripts. Direct mode does
+not enable earned-item effects. To revert, use Enable / update Steam
+auto-load (observation) or Disable / recover while the game is closed.
 The runtime guard checks the reviewed build/files before loading SBSE; the
 persistent Lovely DLL itself remains installed, so disable before game updates.
 If access is denied, check write permissions on the Steam game directory.
-This direct startup path is experimental, not yet verified on retail Windows.
+Direct read-only startup and cheat menu rendering were observed on retail
+Windows. Actual local cheat writes are candidate behavior, not yet verified
+in the retail game.
 
 The first managed launch downloads the pinned Lovely archive and verifies its digest.
 The loader is temporary and removed after normal exit. If interrupted,
@@ -46,8 +64,8 @@ offline confirmation, a separate save identity and other checks; read
 docs/retail-lovely-trial.md first. There is no promise of Steam Cloud or
 arbitrary OS-write isolation. Effects are not verified in the real game. Use Tab within native F10 to
 switch to Cheats. The optional cheat package provides bounded direct
-resources, heal and minimum-maintenance controls. All are blocked in normal
-retail sessions and initially off in isolated effects mode.
+resources, heal and minimum-maintenance controls. All are blocked in observation
+sessions and initially off in either approved local-cheat or isolated effects mode.
 
 The full package includes the pinned Lua 5.1 external companion library.
 The "-native-only" package does not bundle that library; native game Lua

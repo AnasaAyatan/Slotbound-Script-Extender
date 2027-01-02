@@ -101,7 +101,7 @@ function Session.new(packages, host)
     local runtime, bag, snapshot, wave, spin
     local stopped, busy = false, false
     local observation = host.observation_only == true
-    local available = host.isolated
+    local available = host.write_session or host.isolated
     if observation then available=host.available end
     assert(type(available)=="function", "missing session availability check")
     local counters = {waves=0, spins=0, used=0, cheats=0}
@@ -120,7 +120,8 @@ function Session.new(packages, host)
         snapshot.capabilities={contract=2,resources=true,resource_changes=true,
             allied_roster=host.allied_roster==true,run_stats=true,items=true,
             effects=effectKinds,cheats=cheatKinds,effect_session=not observation,
-            effects_enabled=not observation and host.effects()==true}
+            effects_enabled=not observation and (host.item_effects or host.effects)()==true,
+            cheats_enabled=not observation and host.effects()==true}
         if runtime then runtime.set_state(snapshot) end
     end
     local phases = {menu=true, gameover=true, victory=true}
@@ -339,6 +340,9 @@ function Session.new(packages, host)
     end
     function self.use(owner, key)
         if observation then return false, "Retail observation: effects blocked" end
+        if host.item_effects_supported==false then
+            return false,"Item effects require isolated mode"
+        end
         if busy then return false, "Effect in progress" end
         local s=sync()
         if not host.effects() then return false, "Enable item effects first" end
