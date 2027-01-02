@@ -14,7 +14,7 @@ return function(source,path,isolated)
         print=function(s) printed[#printed+1]=s end}}
     love.handlers={keypressed=nop,keyreleased=nop}
     phase="menu";battlefield=nil;slot=nil
-    coins=100;freeSpinCredits=0;jungsu=0;coreFreeRerollsRemaining=0
+    coins=100;freeSpinCredits=0;spinsLeft=0;jungsu=0;coreFreeRerollsRemaining=0
     if isolated then package.loaded["sbse_retail_isolation"]={valid=function()return valid end} end
     assert(assert(loadstring(source))())
     local loop=love.run();loop()
@@ -33,25 +33,25 @@ return function(source,path,isolated)
     phase="spin";slot={spin={active=false}};loop()
     press("f10")
     go(4);assert(coins==(isolated and 200 or 100))
-    go(5);assert(freeSpinCredits==(isolated and 5 or 0))
+    go(5);assert(freeSpinCredits==(isolated and 5 or 0) and spinsLeft==(isolated and 5 or 0))
     go(6);assert(jungsu==(isolated and 5 or 0))
     go(7);assert(coreFreeRerollsRemaining==(isolated and 2 or 0))
     go(9);go(10)
     assert(coins==(isolated and 500 or 100))
-    assert(freeSpinCredits==(isolated and 5 or 0))
+    assert(freeSpinCredits==(isolated and 5 or 0) and spinsLeft==(isolated and 5 or 0))
     press("escape")
-    coins=50;freeSpinCredits=0
-    frames(2);assert(coins==50 and freeSpinCredits==0,"maintenance not rate limited")
+    coins=50;freeSpinCredits=0;spinsLeft=0
+    frames(2);assert(coins==50 and freeSpinCredits==0 and spinsLeft==0,"maintenance not rate limited")
     frames(1);assert(coins==(isolated and 500 or 50))
-    assert(freeSpinCredits==(isolated and 5 or 0))
-    slot.spin.active=true;coins=40;freeSpinCredits=0
-    frames(4);assert(coins==40 and freeSpinCredits==0,"active reels were edited")
+    assert(freeSpinCredits==(isolated and 5 or 0) and spinsLeft==(isolated and 5 or 0))
+    slot.spin.active=true;coins=40;freeSpinCredits=0;spinsLeft=0
+    frames(4);assert(coins==40 and freeSpinCredits==0 and spinsLeft==0,"active reels were edited")
     slot.spin.active=false;frames(4)
     assert(coins==(isolated and 500 or 40))
     -- Turning Mode off must clear all maintenance toggles, not just pause them.
     press("f10");go(1);press("escape")
-    coins=20;freeSpinCredits=0;frames(5)
-    assert(coins==20 and freeSpinCredits==0)
+    coins=20;freeSpinCredits=0;spinsLeft=0;frames(5)
+    assert(coins==20 and freeSpinCredits==0 and spinsLeft==0)
     press("f10");go(4);assert(coins==20)
     go(1);press("escape");frames(5);assert(coins==20,"maintenance silently re-enabled")
     phase="battle";battlefield={mode="battle",wave={id=1,active=true},allies={{hp=1,maxHp=5},{hp=0,maxHp=8}}}

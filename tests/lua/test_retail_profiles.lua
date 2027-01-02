@@ -13,7 +13,7 @@ return function(source,path)
             setColor=nop,translate=nop,scale=nop,rectangle=nop,
             print=function(s) printed[#printed+1]=s end}}
     love.handlers={keypressed=nop,keyreleased=nop}
-    phase="menu";battlefield=nil;slot=nil;freeSpinCredits=0
+    phase="menu";battlefield=nil;slot=nil;freeSpinCredits=0;spinsLeft=0
     assert(assert(loadstring(source))())
     local loop=love.run();loop()
     local function press(key) love.handlers.keypressed(key,key,false);love.handlers.keyreleased(key) end
@@ -32,7 +32,7 @@ return function(source,path)
     local display=table.concat(printed,"\n")
     assert(display:find("Run metrics",1,true),"actual metrics mod missing")
     assert(display:find("Spins 3 / Waves 1",1,true),"metrics did not receive both events: "..display)
-    assert(freeSpinCredits==0)
+    assert(freeSpinCredits==0 and spinsLeft==0)
     love.quit()
     local f=assert(io.open(path,"rb"));local data=f:read("*a");f:close()
     local active={}

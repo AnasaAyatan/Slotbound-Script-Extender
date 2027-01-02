@@ -13,7 +13,7 @@ return function(source,path,isolated)
         setColor=nop,translate=nop,scale=nop,rectangle=nop,
         print=function(s) printed[#printed+1]=s end}}
     love.handlers={keypressed=nop,keyreleased=nop}
-    phase="menu";battlefield=nil;slot=nil;freeSpinCredits=0;coins=100;jungsu=nil
+    phase="menu";battlefield=nil;slot=nil;freeSpinCredits=0;spinsLeft=0;coins=100;jungsu=nil
     if isolated then package.loaded["sbse_retail_isolation"]={valid=function()return true end} end
     assert(assert(loadstring(source))())
     local loop=love.run();loop()
@@ -36,8 +36,8 @@ return function(source,path,isolated)
     press("escape")
     for i=1,2 do slot.spin.active=true;loop();slot.spin.active=false;loop() end
     press("f10");press("down");press("return")
-    assert(freeSpinCredits==(isolated and 2 or 0),"custom spin amount")
-    press("return");assert(freeSpinCredits==(isolated and 2 or 0))
+    assert(freeSpinCredits==(isolated and 2 or 0) and spinsLeft==(isolated and 2 or 0),"custom spin amount")
+    press("return");assert(freeSpinCredits==(isolated and 2 or 0) and spinsLeft==(isolated and 2 or 0))
     press("escape")
     phase="battle";battlefield={mode="battle",wave={id=1,active=true},allies={{hp=1,maxHp=5}}}
     loop();battlefield.allies[1].hp=2;loop()

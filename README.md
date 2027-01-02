@@ -47,7 +47,11 @@ Retail preview 6 adds optional **Enable local cheats** to direct Steam
 auto-load. It backs up recognized normal save files and enables the bounded
 cheat controls only after in-game confirmation for offline local/unranked
 play. No prior isolated receipt is needed for this local-save mode; earned
-item effects remain isolated-only. Actual retail writes are not yet validated.
+item effects remain isolated-only. Retail screenshots confirm coin increases
+and FREE spin pricing. Retail preview 7 fixes the separate spin allowance:
+Add free spins and Maintain free spins now update both remaining spins
+and free credits. The correction is regression-tested; retail confirmation
+of the paired-counter effect is pending.
 The published preview.2 download is unchanged. The separate retail preview
 builder creates portable/locally installable Windows artifacts with native
 launch, typed mod settings and explicit owned-loader recovery. Python 3.13

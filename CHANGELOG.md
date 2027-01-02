@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 0.3.0-retail-preview.7 (development)
+
+- Fix ordinary spin allowance: free-spin grants, reel vouchers and maintenance now update both remaining spins and free-price credits, with paired bounds and phase checks.
+- Distinguish Spins Left, Free credits and Core redraws in native F10 and expose optional remaining-spin resource snapshots. Existing packages and settings remain compatible.
+- Retail observed the earlier coin increase and free pricing; the spin allowance correction is fixture-tested and awaits in-game confirmation.
+
 ## 0.3.0-retail-preview.6 (development)
 
 - Added explicitly approved direct-Steam local cheat mode with recognized-save backup and live approved-save path checks. No prior isolated receipt is required for the seven bounded cheats; normal auto-load remains observation-only and inventory effects remain isolated-only.

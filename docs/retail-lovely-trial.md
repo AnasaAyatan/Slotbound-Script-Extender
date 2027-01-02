@@ -353,4 +353,8 @@ button to keep local cheat access.
 No Steam online-status check or isolation is asserted. The game can autosave
 changed values to normal saves, and cloud, achievement or leaderboard
 activity is not isolated. Do not use modified runs online or for ranking.
-Actual retail effect semantics have not yet been verified.
+Retail screenshots show a successful coin increase and FREE pricing, but
+exhausted Spins Left prevented the lever from starting another spin. Preview
+7 distinguishes that allowance from free credits and updates both under
+the existing guards. The changed effect is covered by regression fixtures;
+its in-game confirmation is pending. See [cheat controls](cheat-menu.md).

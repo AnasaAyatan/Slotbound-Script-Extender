@@ -33,12 +33,22 @@ There are two distinct opt-in ways to use the bounded cheat commands:
 | Control | Configurable range | Required state |
 | --- | --- | --- |
 | Add coins | 10–100 per click | Active idle spin phase |
-| Add spin credits | 1–5 per click | Active idle spin phase |
+| Add free spins | 1–5 per click | Active idle spin phase; both remaining spins and free credits increase |
 | Add essence | 1–10 per click | Active idle spin phase and recognized integer field |
-| Add free rerolls | 1–5 per click | Active idle spin phase and recognized integer field |
+| Add core redraws | 1–5 per click | Active idle spin phase and recognized integer field |
 | Heal living allies | No amount; restore recognized max HP | Confirmed battle with valid roster |
 | Maintain coins | Floor 100–5,000 | Active idle spin phase |
-| Maintain spin credits | Floor 1–20 | Active idle spin phase |
+| Maintain free spins | Floor 1–20 | Active idle spin phase; floor both remaining spins and free credits |
+
+**Why FREE is not enough (Preview 7):** the ordinary spin allowance
+(`spinsLeft`) is separate from the free-price balance (`freeSpinCredits`).
+The [independent AutoBound Watch spin eligibility reference](https://github.com/acentrist/AutoBound/blob/ded9a1495cb140f1c8575defb2c330ccff92ffcd/lua/adapters/Watch/40_spins.lua#L13-L27)
+corroborates this distinction, as does the retail Spins Left tooltip. Add
+free spins and the reel voucher increase both counters; maintenance floors
+each independently. Both counters must be recognized bounded integers; if
+either is unavailable or permission is lost, neither is changed. No spin
+index, paid-spin counter or wave progression is reset. Core redraws remain
+a separate resource.
 
 Maintenance means retaining at least the chosen minimum, not infinite
 currency or immunity. Both toggles are off by default. They check at most
@@ -66,8 +76,9 @@ without this package.
 
 This release does not implement god mode, damage scaling, wave skipping,
 game speed, or forced wins: their real game contracts have not been verified.
-The new essence/reroll resource mappings, maintenance semantics, and all
-gameplay mutations are candidate implementations only. Retail has confirmed native direct Steam startup, cheat-menu rendering and
-pre-battle spin observation. Actual gameplay writes still require validation.
+Retail has confirmed native direct Steam startup, cheat-menu rendering,
+pre-battle spin observation, coin increases and FREE pricing. The paired
+spin-count correction, remaining resource mappings and maintenance semantics
+require further retail confirmation.
 Synthetic regression fixtures cover the real staged package in all three modes, permission refusal, rate-limited maintenance,
 reel-phase restrictions, mode reset and callback replacement.

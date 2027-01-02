@@ -41,8 +41,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/build_retail_player.py dist/retail
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Expand-Archive -LiteralPath dist/retail/SBSE-0.3.0-retail-preview.6-windows-x64.zip -DestinationPath extracted
-          Push-Location extracted/SBSE-0.3.0-retail-preview.6-windows-x64
+          Expand-Archive -LiteralPath dist/retail/SBSE-0.3.0-retail-preview.7-windows-x64.zip -DestinationPath extracted
+          Push-Location extracted/SBSE-0.3.0-retail-preview.7-windows-x64
           python -I -B start.py --retail-self-test
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -I -B start.py --self-test

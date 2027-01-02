@@ -13,7 +13,7 @@ Within a package's `on_load(api)` and event callbacks:
 | API | Result |
 | --- | --- |
 | `api.get_capabilities()` | `contract`, `resources`, `resource_changes`, `allied_roster`, `run_stats`, `items`, `effects`, `effect_session`, `effects_enabled`. |
-| `api.get_resources()` | Copied finite numeric fields: `coins`, `credits`, `hearts`, `rerolls`, `essence`, `cost`. Missing fields are unavailable, not zero. |
+| `api.get_resources()` | Copied finite numeric fields: `coins`, `rolls` (remaining ordinary spins), `credits` (free-price balance), `hearts`, `rerolls`, `essence`, `cost`. Missing fields are unavailable, not zero. |
 | `api.get_run_stats()` | `active`, `waves`, `spins`, `used`, `seconds` for the current or most recently completed run. |
 | `api.get_allies()` | Optional snapshot: `total`, `living`, `wounded`, `hp`, `max_hp`, and `units` (up to 64). Each row has `position`, `hp`, `max_hp`, `living`, `wounded`. |
 
@@ -64,10 +64,10 @@ The retail host advertises these descriptor kinds:
 | Kind | Amount | Required host state |
 | --- | --- | --- |
 | `grant_coins` | Integer 1–100 | Active idle spin phase, recognized integer coin field; total at most 1,000,000. |
-| `free_spins` | Integer 1–5 | Active idle spin phase, recognized integer credit field; total at most 999. |
+| `free_spins` | Integer 1–5 | Active idle spin phase, recognized integer remaining-spin and free-credit fields; each total at most 999. Both increase by the same amount or neither changes. |
 | `heal_allies` | Omit | Active battle with known wave and valid roster; living wounded units only. |
 
-The legacy strings `"free_spins"` (five credits) and `"heal_allies"` remain
+The legacy strings `"free_spins"` (five free spins and five free credits) and `"heal_allies"` remain
 supported. Item registrations are mod-owned, bounded to 64 items per session,
 with a maximum quantity of 1–99 per item. Items are earned only in an active
 run, are not autosaved to stock data by SBSE, and reset at run end.
@@ -84,7 +84,7 @@ precautions, not guarantees about Steam APIs or arbitrary trusted Lua.
 ## Example and verification
 
 Install **Quartermaster** through the source manager's In-game Lua dashboard.
-Its settings control the pouch's coin amount and token's spin-credit amount.
+Its settings control the pouch's coin amount and token's free-spin amount.
 It awards a pouch every three observed completed spins and a token every five.
 The mod works as an inventory/display example even in observation mode.
 

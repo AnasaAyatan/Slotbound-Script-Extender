@@ -16,7 +16,7 @@ return function(source, path, isolated)
             translate=nop,scale=nop,rectangle=nop,print=nop}}
     local keyDispatch,releaseDispatch=function() end,function() end
     love.handlers={keypressed=keyDispatch,keyreleased=releaseDispatch}
-    phase="menu";battlefield=nil;slot=nil;freeSpinCredits=0
+    phase="menu";battlefield=nil;slot=nil;freeSpinCredits=0;spinsLeft=0
     if isolated then package.loaded["sbse_retail_isolation"]={valid=function() return true end} end
     assert(assert(loadstring(source))())
     local loop=love.run()
@@ -51,11 +51,11 @@ return function(source, path, isolated)
     if isolated then
         for i=1,7 do love.handlers.keypressed("down","down",false) end
         love.handlers.keypressed("return","return",false)
-        assert(freeSpinCredits==5,"voucher did not apply")
+        assert(freeSpinCredits==5 and spinsLeft==5,"voucher did not grant usable spins")
         love.handlers.keypressed("return","return",false)
-        assert(freeSpinCredits==5,"voucher spent twice")
+        assert(freeSpinCredits==5 and spinsLeft==5,"voucher spent twice")
     else
-        assert(freeSpinCredits==0)
+        assert(freeSpinCredits==0 and spinsLeft==0)
     end
     love.handlers.keypressed("escape","escape",false)
     love.quit()

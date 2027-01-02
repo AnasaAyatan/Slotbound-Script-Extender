@@ -1,4 +1,4 @@
-SBSE RETAIL PREVIEW 6 | SLOTBOUND STEAM BUILD 27477013
+SBSE RETAIL PREVIEW 7 | SLOTBOUND STEAM BUILD 27477013
 
 Prerequisites: Windows x64, standard Python 3.13 with Tk and the py launcher.
 No admin privileges needed. Extract the entire ZIP outside the Steam game
@@ -38,7 +38,9 @@ only if a unique recognized folder exists). SBSE backs up and verifies
 save_fallback.dat / save_fallback.bak when present. Launch directly through
 Steam Offline Mode, disconnected, local/unranked only. Open F10, Tab, select
 Mode and press Enter twice to confirm local/offline use. Start a run and
-apply the cheat commands in their allowed phases. No prior isolated receipt
+apply the cheat commands in their allowed phases. Add free spins increases
+both Spins Left and free credits; Maintain free spins replenishes both.
+Core redraws are separate from ordinary reel spins. No prior isolated receipt
 is required. Effects start off every launch and reset when the run ends.
 Normal progression may autosave modified values; only recognized save files
 were backed up. SBSE cannot verify Steam online status or isolate Steam
@@ -48,9 +50,10 @@ auto-load (observation) or Disable / recover while the game is closed.
 The runtime guard checks the reviewed build/files before loading SBSE; the
 persistent Lovely DLL itself remains installed, so disable before game updates.
 If access is denied, check write permissions on the Steam game directory.
-Direct read-only startup and cheat menu rendering were observed on retail
-Windows. Actual local cheat writes are candidate behavior, not yet verified
-in the retail game.
+Direct Steam startup, menu rendering, a coin increase and FREE pricing
+were observed on retail Windows. Preview 7 corrects the separate remaining
+spin allowance; its paired-counter effect has passed fixtures but has not
+yet been observed in the retail game.
 
 The first managed launch downloads the pinned Lovely archive and verifies its digest.
 The loader is temporary and removed after normal exit. If interrupted,

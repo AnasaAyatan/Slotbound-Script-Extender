@@ -11,17 +11,37 @@ return function(observer, isolation)
     assert(g.valid())
     fs.setIdentity("stock")
     assert(g.valid() and fs.getIdentity()==selected)
-    local world={phase="spin",freeSpinCredits=1,battlefield={mode="spin",wave={id=1,active=false}},
+    local world={phase="spin",freeSpinCredits=1,spinsLeft=0,battlefield={mode="spin",wave={id=1,active=false}},
         slot={spin={active=false}}}
     assert(not O.apply(world,"free_spins",function()return false end) and world.freeSpinCredits==1)
-    assert(O.apply(world,"free_spins",g.valid) and world.freeSpinCredits==6)
+    assert(O.apply(world,"free_spins",g.valid) and world.freeSpinCredits==6 and world.spinsLeft==5)
     world.slot.spin.active=true
-    assert(not O.apply(world,"free_spins",g.valid) and world.freeSpinCredits==6)
+    assert(not O.apply(world,"free_spins",g.valid) and world.freeSpinCredits==6 and world.spinsLeft==5)
     world.slot.spin.active=false;world.freeSpinCredits=995
-    assert(not O.apply(world,"free_spins",g.valid) and world.freeSpinCredits==995)
+    assert(not O.apply(world,"free_spins",g.valid) and world.freeSpinCredits==995 and world.spinsLeft==5)
     world.freeSpinCredits=1;world.coins=100;world.battlefield=nil
-    assert(O.apply(world,"free_spins",g.valid,2) and world.freeSpinCredits==3)
-    assert(not O.apply(world,"free_spins",g.valid,6) and world.freeSpinCredits==3)
+    assert(O.apply(world,"free_spins",g.valid,2) and world.freeSpinCredits==3 and world.spinsLeft==7)
+    assert(not O.apply(world,"free_spins",g.valid,6) and world.freeSpinCredits==3 and world.spinsLeft==7)
+    -- Fail closed on missing, fractional, or over-cap allowance: no partial
+    -- credit writes or inventory consumption. Both guards are rechecked.
+    world.spinsLeft=nil
+    assert(not O.apply(world,"free_spins",g.valid,2) and world.freeSpinCredits==3)
+    world.spinsLeft=1.5
+    assert(not O.apply(world,"free_spins",g.valid,2) and world.freeSpinCredits==3 and world.spinsLeft==1.5)
+    world.spinsLeft=998
+    assert(not O.apply(world,"free_spins",g.valid,2) and world.freeSpinCredits==3 and world.spinsLeft==998)
+    world.spinsLeft=0;world.freeSpinCredits=9
+    local checks2=0
+    assert(not O.apply_cheat(world,"floor_credits",function()checks2=checks2+1;return checks2==1 end,5))
+    assert(world.spinsLeft==0 and world.freeSpinCredits==9)
+    local floorOk,_,floorChanged=O.apply_cheat(world,"floor_credits",g.valid,5)
+    assert(floorOk and floorChanged and world.spinsLeft==5 and world.freeSpinCredits==9)
+    floorOk,_,floorChanged=O.apply_cheat(world,"floor_credits",g.valid,5)
+    assert(floorOk and not floorChanged and world.spinsLeft==5 and world.freeSpinCredits==9)
+    world.spinsLeft=12;world.freeSpinCredits=0
+    assert(O.apply_cheat(world,"floor_credits",g.valid,5) and world.spinsLeft==12 and world.freeSpinCredits==5)
+    world.spinsLeft=0;world.freeSpinCredits=9
+    assert(O.apply_cheat(world,"free_spins",g.valid,5) and world.spinsLeft==5 and world.freeSpinCredits==14)
     assert(not O.apply(world,"grant_coins",g.valid,101) and world.coins==100)
     assert(O.apply(world,"grant_coins",g.valid,50) and world.coins==150)
     world.coins=999990

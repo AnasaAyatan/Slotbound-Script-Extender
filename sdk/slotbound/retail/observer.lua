@@ -42,9 +42,9 @@ Observer.effect_kinds={heal_allies={descriptor=true},free_spins={descriptor=true
 -- Candidate field mappings. No arbitrary raw setter is offered: every
 -- command has a fixed field, maximum and allowed phase.
 Observer.cheat_kinds={
-    grant_coins={maximum=100},free_spins={maximum=5},heal_allies={},
-    grant_essence={maximum=10},grant_rerolls={maximum=5},
-    floor_coins={maximum=5000,toggle=true},floor_credits={maximum=20,toggle=true},
+    grant_coins={maximum=100},free_spins={maximum=5,label="Add free spins +"},heal_allies={},
+    grant_essence={maximum=10},grant_rerolls={maximum=5,label="Add core redraws +"},
+    floor_coins={maximum=5000,toggle=true},floor_credits={maximum=20,toggle=true,label="Maintain free spins >="},
 }
 function Observer.read(world)
     local b, slot = table_or_empty(world.battlefield), table_or_empty(world.slot)
@@ -69,7 +69,7 @@ function Observer.read(world)
     return {phase=phase, active=active, ended=ended, battling=battling,
         spinning=spinning, wave=waveKnown and wave.id or nil,
         stage=integer(b.currentStage) and b.currentStage or nil,
-        coins=finite(world.coins), credits=finite(world.freeSpinCredits),
+        coins=finite(world.coins), credits=finite(world.freeSpinCredits), rolls=finite(world.spinsLeft),
         hearts=finite(b.baseHP), rerolls=finite(world.coreFreeRerollsRemaining),
         essence=finite(world.jungsu), cost=finite(world.spinCost),
         allies=active and ally_roster(rawget(b,"allies")) or nil}, world.battlefield,
@@ -78,9 +78,31 @@ function Observer.read(world)
          payout_signal=payoutSignal,blink_signal=blinkSignal,pending_signal=pendingSignal}
 end
 
--- This is the only retail game mutation boundary. The user must choose an
--- earned item; the isolated-session guard is checked again immediately before
--- a bounded write. Unsupported/changed fields return failure without spending.
+-- The game's ordinary spin allowance and price-waiver credits are independent.
+-- A credit-only write can show FREE while spinsLeft==0 prevents actual play.
+-- See the independent build-specific observation reference in docs/cheat-menu.md.
+-- Both existing counters must validate before either is changed. No game
+-- callback, spin index, wave index, or paid-spin accounting is overwritten.
+local function change_free_spins(world,guard,amount,maintain)
+    local rolls,credits=rawget(world,"spinsLeft"),rawget(world,"freeSpinCredits")
+    local cap=999
+    if not integer(rolls) or not integer(credits) or rolls>cap or credits>cap then
+        return false,"Spin allowance or free credits unavailable",false
+    end
+    local nextRolls=maintain and math.max(rolls,amount) or rolls+amount
+    local nextCredits=maintain and math.max(credits,amount) or credits+amount
+    if nextRolls>cap or nextCredits>cap then return false,"Spin limit reached",false end
+    if guard()~=true then return false,"Effect permission lost",false end
+    if nextRolls==rolls and nextCredits==credits then return true,"Minimum already maintained",false end
+    rawset(world,"spinsLeft",nextRolls)
+    rawset(world,"freeSpinCredits",nextCredits)
+    local accepted=rawget(world,"spinsLeft")==nextRolls and rawget(world,"freeSpinCredits")==nextCredits
+    return accepted,accepted and ("Spins left "..rolls.." -> "..nextRolls.."; free "..credits.." -> "..nextCredits)
+        or "Spin write rejected",accepted
+end
+
+-- Bounded item write; the permission guard is rechecked immediately before
+-- the mutation. Unsupported/changed fields return failure without spending.
 function Observer.apply(world,effect,guard,amount)
     if type(guard)~="function" or guard()~=true then return false,"Effect permission unavailable" end
     local now=Observer.read(world)
@@ -93,14 +115,14 @@ function Observer.apply(world,effect,guard,amount)
         local isSpin=effect=="free_spins"
         if amount==nil and isSpin then amount=5 end -- legacy item
         local maximum=isSpin and 5 or 100
-        local field=isSpin and "freeSpinCredits" or "coins"
-        local cap=isSpin and 999 or 1000000
         if not integer(amount) or amount<1 or amount>maximum then return false,"Invalid reward amount" end
+        if isSpin then return change_free_spins(world,guard,amount,false) end
+        local field,cap="coins",1000000
         local value=rawget(world,field)
         if not integer(value) or value>cap-amount then return false,"Resource field unavailable or at limit" end
         if guard()~=true then return false,"Effect permission lost" end
         rawset(world,field,value+amount)
-        return rawget(world,field)==value+amount,"Added "..amount..(isSpin and " spin credits" or " coins")
+        return rawget(world,field)==value+amount,"Added "..amount.." coins"
     elseif effect=="heal_allies" then
         if amount~=nil then return false,"Heal does not accept an amount" end
         if not now.battling or now.wave==nil then return false,"Use a field kit during a confirmed battle" end
@@ -121,7 +143,7 @@ function Observer.apply(world,effect,guard,amount)
 end
 
 -- Direct commands have their own receipt classification and do not consume
--- or create inventory. The shared item mutation path remains unchanged.
+-- or create inventory. Free-spin commands use the same paired-counter helper.
 function Observer.apply_cheat(world,kind,guard,amount)
     local spec=Observer.cheat_kinds[kind]
     if not spec or (spec.maximum and (not integer(amount) or amount<1 or amount>spec.maximum))
@@ -138,11 +160,11 @@ function Observer.apply_cheat(world,kind,guard,amount)
             or type(spin)~="table" or rawget(spin,"active")~=false then
         return false,"Wait for an active, settled reel phase"
     end
+    if kind=="floor_credits" then return change_free_spins(world,guard,amount,true) end
     local field,cap
     if kind=="grant_essence" then field,cap="jungsu",100000
     elseif kind=="grant_rerolls" then field,cap="coreFreeRerollsRemaining",99
     elseif kind=="floor_coins" then field,cap="coins",1000000
-    elseif kind=="floor_credits" then field,cap="freeSpinCredits",999
     else return false,"Unsupported cheat" end
     local old=rawget(world,field)
     if not integer(old) or old>cap then return false,"Resource field unavailable or at limit" end
@@ -369,7 +391,7 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                         end
                     end
                     add("Cheat changes",tostring(report.observed.cheats))
-                    for _,entry in ipairs({{"Coins","coins"},{"Spin credits","credits"},{"Essence","essence"},{"Free rerolls","rerolls"}}) do
+                    for _,entry in ipairs({{"Coins","coins"},{"Spins left","rolls"},{"Free credits","credits"},{"Essence","essence"},{"Core redraws","rerolls"}}) do
                         if live[entry[2]]~=nil then add(entry[1],tostring(live[entry[2]])) end
                     end
                     return r
@@ -396,7 +418,7 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                     local owner,key=item.owner,item.key
                     local label=item.label
                     if item.amount then
-                        label=label.." (+"..item.amount..(item.effect=="grant_coins" and " coins)" or " spins)")
+                        label=label.." (+"..item.amount..(item.effect=="grant_coins" and " coins)" or " free spins)")
                     end
                     add("Use "..label,tostring(item.quantity).." / "..item.maximum,function()
                         return session.use(owner,key)
@@ -410,8 +432,8 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                     end
                 end
                 local live=Observer.read(world)
-                for _,entry in ipairs({{"Coins","coins"},{"Spin credits","credits"},
-                    {"Base HP","hearts"},{"Free rerolls","rerolls"},{"Essence","essence"},{"Spin cost","cost"}}) do
+                for _,entry in ipairs({{"Coins","coins"},{"Spins left","rolls"},{"Free credits","credits"},
+                    {"Base HP","hearts"},{"Core redraws","rerolls"},{"Essence","essence"},{"Spin cost","cost"}}) do
                     if live[entry[2]]~=nil then add(entry[1],tostring(live[entry[2]])) end
                 end
                 if live.allies then

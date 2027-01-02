@@ -16,7 +16,7 @@ return function(source,path,approved)
     love.handlers={keypressed=nop,keyreleased=nop}
     package.loaded["sbse_retail_isolation"]=nil
     phase="menu";battlefield=nil;slot=nil
-    coins=100;freeSpinCredits=0;jungsu=0;coreFreeRerollsRemaining=0
+    coins=100;freeSpinCredits=0;spinsLeft=0;jungsu=0;coreFreeRerollsRemaining=0
     assert(assert(loadstring(source))())
     local loop=love.run();loop()
     local function press(k) love.handlers.keypressed(k,k,false);love.handlers.keyreleased(k) end
@@ -39,17 +39,32 @@ return function(source,path,approved)
     go(1);go(4);assert(coins==100,"one confirmation was enough")
     go(1);press("return")
     go(4);assert(coins==200)
-    go(5);assert(freeSpinCredits==5)
+    go(5);assert(freeSpinCredits==5 and spinsLeft==5,"empty allowance was not reopened")
     go(6);assert(jungsu==5)
     go(7);assert(coreFreeRerollsRemaining==2)
-    go(9);go(10);assert(coins==500 and freeSpinCredits==5)
+    go(9);go(10);assert(coins==500 and freeSpinCredits==5 and spinsLeft==5)
     press("escape")
-    coins=50;freeSpinCredits=0
-    frames(2);assert(coins==50 and freeSpinCredits==0)
-    frames(1);assert(coins==500 and freeSpinCredits==5)
-    slot.spin.active=true;coins=40;freeSpinCredits=0;frames(4)
-    assert(coins==40 and freeSpinCredits==0,"active reels changed")
-    slot.spin.active=false;frames(4);assert(coins==500 and freeSpinCredits==5)
+    coins=50;freeSpinCredits=0;spinsLeft=0
+    frames(2);assert(coins==50 and freeSpinCredits==0 and spinsLeft==0)
+    frames(1);assert(coins==500 and freeSpinCredits==5 and spinsLeft==5)
+    slot.spin.active=true;coins=40;freeSpinCredits=0;spinsLeft=0;frames(4)
+    assert(coins==40 and freeSpinCredits==0 and spinsLeft==0,"active reels changed")
+    slot.spin.active=false;frames(4);assert(coins==500 and freeSpinCredits==5 and spinsLeft==5)
+    -- Reproduce the retail report: free price and existing credits, but no
+    -- remaining spins. A maintenance tick must recover the allowance without
+    -- consuming those credits or attempting another spin for the player.
+    spinsLeft=0;freeSpinCredits=9;frames(4)
+    assert(spinsLeft==5 and freeSpinCredits==9,"free-price zero-allowance deadlock")
+    -- Synthetic ordinary lever admission and consumption (not a game callback).
+    assert(spinsLeft>0 and freeSpinCredits>0)
+    spinsLeft=spinsLeft-1;freeSpinCredits=freeSpinCredits-1
+    slot.spin.active=true;frames(4)
+    assert(spinsLeft==4 and freeSpinCredits==8)
+    slot.spin.active=false;frames(4)
+    assert(spinsLeft==5 and freeSpinCredits==8)
+    press("f10");go(14);printed={};loop()
+    assert(table.concat(printed,"\n"):find("Spins left",1,true),"missing allowance row")
+    press("escape")
     -- Loss of the approved save directory disarms and clears maintenance.
     current=approved.."/wrong";coins=20;frames(4);assert(coins==20)
     current=approved;frames(5);assert(coins==20,"permission silently resumed")
@@ -62,8 +77,8 @@ return function(source,path,approved)
     -- Three completed spins award the starter voucher; direct mode does not
     -- authorize inventory item mutations even though cheat controls work.
     for i=1,3 do slot.spin.active=true;loop();slot.spin.active=false;loop() end
-    freeSpinCredits=0
-    press("f10");press("tab");go(9);assert(freeSpinCredits==0,"item modified normal save")
+    freeSpinCredits=0;spinsLeft=0
+    press("f10");press("tab");go(9);assert(freeSpinCredits==0 and spinsLeft==0,"item modified normal save")
     printed={};loop()
     assert(table.concat(printed,"\n"):find("Item effects require isolated mode",1,true),"item permission not checked")
     press("tab");go(9);press("escape");assert(coins==500)

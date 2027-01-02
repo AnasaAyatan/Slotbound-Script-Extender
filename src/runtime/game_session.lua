@@ -3,7 +3,7 @@
 local Host = require("package_host")
 local Session = {}
 
-local RESOURCE_FIELDS={"coins","credits","hearts","rerolls","essence","cost"}
+local RESOURCE_FIELDS={"coins","credits","rolls","hearts","rerolls","essence","cost"}
 local function finite(n)
     return type(n)=="number" and n==n and math.abs(n)<math.huge
 end
@@ -68,7 +68,9 @@ local function inventory(effectKinds, cheatKinds)
         end
         for _,row in ipairs(bag.cheats) do assert(row.key~=key,"duplicate cheat control") end
         assert(#bag.cheats<16,"cheat control limit")
-        bag.cheats[#bag.cheats+1]={owner=owner,key=key,label=label,kind=kind,
+        -- A reviewed host may clarify a legacy package's control label
+        -- without changing its ID, configuration, or installed files.
+        bag.cheats[#bag.cheats+1]={owner=owner,key=key,label=cap.label or label,kind=kind,
             amount=amount,toggle=cap.toggle==true,enabled=false}
     end
     function bag.clear_cheats()
