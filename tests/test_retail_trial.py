@@ -45,6 +45,73 @@ class RetailTrialTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,"changed"):
                     retail.prepare(fresh, manifest)
 
+    def test_profile_requires_exact_approval(self):
+        with TemporaryDirectory() as folder:
+            base = Path(folder)
+            game, stage = base/"game", base/"stage"
+            game.mkdir();stage.mkdir()
+            manifest = base/"manifest"
+            baseline = {"status":"baseline_match", "build_id":retail.BUILD,
+                        "game_directory":str(game), "reason":""}
+            packages = [{"id":"example.one","version":"1.0.0"}]
+            summary = {"profile":"Test", "packages":packages,"approval_sha256":"a"*64}
+            payload = {"packages":[{"id":"example.one","requires":[],"config":{},
+                                    "source":"return {on_load=function() end}"}]}
+            with patch.object(retail.check,"inspect",return_value=baseline), \
+                 patch.object(retail,"review_profile",return_value=(summary,payload)):
+                with self.assertRaisesRegex(ValueError,"approval"):
+                    retail.prepare(stage,manifest,profile=True,expect="wrong")
+                self.assertFalse(list(stage.iterdir()))
+                result = retail.prepare(stage,manifest,profile=True,expect="a"*64)
+                self.assertEqual(result["profile_name"],"Test")
+                self.assertEqual(result["packages"],packages)
+                self.assertIn(b"example.one",(stage/"mods/SBSE/observer.lua").read_bytes())
+
+    def test_isolation_requires_proof_for_effects(self):
+        with TemporaryDirectory() as folder:
+            base = Path(folder)
+            game, stage, save = base/"game", base/"stage", base/"stock"
+            game.mkdir();stage.mkdir();save.mkdir()
+            (save/"save_fallback.dat").write_bytes(b"original")
+            baseline = {"status":"baseline_match", "build_id":retail.BUILD,
+                        "game_directory":str(game),"reason":""}
+            with patch.object(retail.check,"inspect",return_value=baseline), \
+                 patch.object(retail,"game_closed",return_value=True):
+                with self.assertRaisesRegex(ValueError,"proof"):
+                    retail.prepare(stage,base/"manifest",enable_effects=True)
+                self.assertFalse(list(stage.iterdir()))
+                result = retail.prepare(stage,base/"manifest",isolate=True,confirm_offline=True,
+                                        save_dir=save,state_dir=base/"state")
+                self.assertTrue(result["isolation_requested"])
+                self.assertFalse(result["effects_allowed"])
+                self.assertEqual((save/"save_fallback.dat").read_bytes(),b"original")
+                self.assertFalse(Path(result["isolated_save_dir"]).exists())
+                manifest = tomllib.loads((stage/"mods/SBSE/lovely.toml").read_text())
+                self.assertEqual(manifest["patches"][-1]["pattern"]["pattern"],"function love.init()")
+                with self.assertRaises(OSError):
+                    retail.verify_proof(stage)
+                token = result["token"]
+                events = ("boot","isolation_ready","ready","frame","menu_open","menu_draw","menu_close",
+                          "wave","spin","spin","spin","isolation_shutdown","shutdown")
+                count = 0
+                lines = []
+                for event in events:
+                    if event == "spin":
+                        count += 1
+                    lines.append(f"{token} {event} {count if event=='spin' else int(event=='wave')}")
+                (stage/"evidence.txt").write_text("\n".join(lines)+"\n")
+                (stage/"receipt.json").write_text(json.dumps({"loader_cleanup":"removed","save_audit":{"status":"unchanged"}}))
+                retail.verify_proof(stage)
+                second = base/"second";second.mkdir()
+                new = retail.prepare(second,base/"manifest",isolate=True,confirm_offline=True,
+                                     save_dir=save,state_dir=base/"state",enable_effects=True,
+                                     isolation_proof=stage)
+                self.assertTrue(new["effects_allowed"])
+                self.assertNotEqual(new["identity"],result["identity"])
+                (stage/"receipt.json").write_text(json.dumps({"loader_cleanup":"removed","save_audit":{"status":"changed"}}))
+                with self.assertRaisesRegex(ValueError,"successful"):
+                    retail.verify_proof(stage)
+
     def test_fixture_on_lua51_and_luajit(self):
         if not importlib.util.find_spec("lupa"):
             self.skipTest("Install the pinned Lua test dependency")
@@ -56,6 +123,12 @@ class RetailTrialTests(unittest.TestCase):
                 vm = engine.LuaRuntime(register_eval=False,register_builtins=False)
                 fixture = vm.execute((retail.ROOT/"tests/lua/test_retail_observer.lua").read_bytes())
                 self.assertTrue(fixture(body,str(evidence)))
+                isolated = Path(temp)/"isolated.txt"
+                body = retail.build_observer("fixture",isolated,isolated=True,allow_effects=True)
+                self.assertTrue(fixture(body,str(isolated),True))
+                effects = vm.execute((retail.ROOT/"tests/lua/test_retail_effects.lua").read_bytes())
+                self.assertTrue(effects((retail.SDK/"observer.lua").read_bytes(),
+                                        (retail.SDK/"isolation.lua").read_bytes()))
 
 
 if __name__ == "__main__":

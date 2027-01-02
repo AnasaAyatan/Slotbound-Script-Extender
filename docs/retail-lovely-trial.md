@@ -1,8 +1,9 @@
 # Retail startup trial — Steam build 27477013
 
 Status: experimental. The title-screen menu and shutdown callback have been
-observed on the reviewed retail Slotbound session; gameplay mapping and the
-complete cleanup receipt remain pending.
+observed on the reviewed retail Slotbound session. The launcher removed its
+own DLL, and the live gameplay spin count advanced from 0 to 2. Wave starts,
+full observation threshold, isolated identity and item effects remain unverified.
 This source-only trial is separate from the released manager and developer
 loader. It is not a release of gameplay editing support.
 
@@ -73,10 +74,71 @@ three spins) was reached. Compare the recorded counts with the actions
 actually performed; a threshold alone does not validate the event mapping.
 The adapter uses phase, battlefield mode/wave and reel activity observations;
 the reported counts require live validation against the actual actions.
-Item inventory earned inside SBSE is diagnostic only; applying a kit or
-voucher to the game is explicitly blocked. The player can view inventory and
-event counters in F10. Arbitrary installed user mods are not loaded by this
-trial. They continue to work in the existing external manager.
+Item inventory earned inside SBSE is diagnostic in the default mode.
+The player can view inventory, event counters, mod panels and package status
+in F10. Up/down or mouse selects, Enter applies, Esc returns. Package
+enable/disable changes apply at the title screen only and are session-local.
+Dependencies are enforced on reload; persistent selection/configuration lives
+in the desktop manager.
+
+## Load an installed profile
+
+From the source checkout, run `py -3.13 -m src.manager.player`.
+Open **In-game Lua**, choose a profile under Profiles, install/request trusted
+ZIP mods under Mods, then choose **Launch retail profile**. The manager
+displays the exact package IDs, versions and content hash prefixes before
+launching a visible PowerShell process. Close the external Companion first.
+The installed profile is staged as a reviewed immutable entrypoint/config
+snapshot, not a live directory of editable scripts. Up to 32 packages can
+be staged (including dependencies). Scripts run in the game process; the
+Lua API is not a security sandbox. Only run trusted packages.
+
+CLI alternative:
+
+```powershell
+$review = py -3.13 -I -B .\tools\prepare_retail.py --review-profile | ConvertFrom-Json
+$review | ConvertTo-Json -Depth 8
+# Review package IDs, versions, hashes and approval before accepting.
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\Test-SBSERetail.ps1 -Launch -ObserveGameplay -Profile -ApprovalSha256 $review.approval_sha256
+```
+
+A changed profile, configuration, package content or build invalidates
+approval. The normal retail mode never permits SBSE item mutations.
+
+## Experimental disposable identity
+
+**Read before use:** this is a new, unverified retail path. Disconnect from
+online play, put Steam into Offline Mode and disconnect network access before
+launching. Back up saves separately too. Only use a disposable run. This
+redirects LÖVE's public filesystem identity, not arbitrary OS or Steam API
+writes; no assertion is made about Steam achievements, cloud or leaderboards.
+Close Slotbound first. Select the actual stock save folder containing
+`save_fallback.dat`, and supply the previously downloaded pinned Lovely ZIP.
+The launcher verifies a recognized-save backup and compares the same files
+before and after launch; no stock save is restored or replaced by SBSE.
+
+```powershell
+$save = Join-Path $env:APPDATA 'Slotbound_full' # Verify actual location first.
+$zip = 'C:\path\to\verified\lovely.zip'
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\Test-SBSERetail.ps1 -Launch -ObserveGameplay -Isolated -ConfirmOffline -SaveDir $save -LovelyZip $zip
+```
+
+Open and close F10 at title, start a fresh run, observe one wave start and
+three completed spins, inspect F10 again, and quit normally. A successful
+isolated receipt records both identity checks, unchanged recognized stock
+saves, loader removal and gameplay threshold. It does not prove the absence
+of writes through other APIs. The new identity directory is retained for
+inspection, and the receipt is saved in the evidence directory.
+
+Only after that receipt succeeds, the experimental effect trial accepts
+`-EnableEffects -IsolationProof 'ACTUAL_PRIOR_EVIDENCE_DIRECTORY'` in
+addition to the same isolation flags. Effects initially remain off until
+the user selects Mode in F10 and presses Enter. A voucher grants five spin
+credits only while reels are idle; a field kit heals eligible living wounded
+allies during battle. The adapter blocks writes on missing or out-of-range
+state, inactive runs, lost identity or unavailable inventory. Effect-use
+evidence is not a verified gameplay result: compare actual game values and
+report them before considering broader support.
 
 ## Verification and remaining work
 
@@ -84,6 +146,4 @@ The Python tests check fingerprint refusal, staging, the manifest and
 exclusive loader policy. The Lua fixture drives actual SBSE runtime
 activation, wave and spin transitions, F10 rendering and restoration of
 callbacks; it is not retail evidence. Windows CI parses the launcher and
-runs the fixture under Lua 5.1 and LuaJIT. Live gameplay testing is still needed to validate the observations. Do not enable gameplay
-mutations or publish a production release until a separately isolated
-session and the exact state adapters have been verified.
+runs the fixture under Lua 5.1 and LuaJIT. Live gameplay mapping, isolation and effect semantics still require Windows retail testing. Do not publish a production release until these have been verified.

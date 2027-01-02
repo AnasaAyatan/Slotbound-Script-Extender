@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import subprocess
 
 BUILD = "27477013"
 MAX_EVIDENCE_BYTES = 1024 * 1024
@@ -27,10 +28,12 @@ def _read_text(path: Path, maximum: int, *, optional: bool = False) -> str:
 
 def report(stage: Path, gameplay: bool = False, cleanup: str = "unknown") -> dict:
     stage = stage.resolve(strict=True)
-    plan = json.loads(_read_text(stage / "prepared.json", 16384))
+    plan = json.loads(_read_text(stage / "prepared.json", 65536))
     token = plan.get("token")
     if (plan.get("status") != "prepared" or plan.get("build_id") != BUILD
-            or plan.get("effects_allowed") is not False
+            or type(plan.get("effects_allowed")) is not bool
+            or (plan["effects_allowed"] and not (plan.get("isolation_requested") and
+                                                  plan.get("offline_confirmed") and plan.get("isolation_proof")))
             or not isinstance(token, str) or not re.fullmatch(r"[a-f0-9]{32}", token)):
         raise ValueError("Not a reviewed retail trial directory")
     # Read only fixed, local files rather than an arbitrary path supplied by the plan.
@@ -54,7 +57,7 @@ def report(stage: Path, gameplay: bool = False, cleanup: str = "unknown") -> dic
     for name in names:
         if index < len(MILESTONES) and name == MILESTONES[index]:
             index += 1
-    errors = "adapter_error" in names or diagnostic is not None
+    errors = "adapter_error" in names or "isolation_lost" in names or diagnostic is not None
     title_passed = index == len(MILESTONES) and not errors
     wave_count = waves[-1] if waves else 0
     spin_count = spins[-1] if spins else 0
@@ -63,6 +66,16 @@ def report(stage: Path, gameplay: bool = False, cleanup: str = "unknown") -> dic
     status = ("retail_gameplay_observation_threshold_met" if gameplay_threshold
               else "retail_gameplay_observation_incomplete") if gameplay and title_passed else (
         "retail_title_trial_passed" if title_passed else "retail_trial_incomplete")
+    loaded = next((int(e.split()[1]) for e in events if e.startswith("packages_loaded ")), None)
+    active = next((int(e.split()[1]) for e in events if e.startswith("packages_active ")), None)
+    activation_complete = None if loaded is None or active is None else loaded == active
+    if activation_complete is False:
+        status = "retail_profile_activation_incomplete"
+    isolated = plan.get("isolation_requested") is True
+    isolation_ready = "isolation_ready" in names
+    isolation_shutdown = "isolation_shutdown" in names
+    if isolated and not (isolation_ready and isolation_shutdown):
+        status = "retail_isolation_incomplete"
     return {
         "status": status,
         "build_id": BUILD,
@@ -72,7 +85,16 @@ def report(stage: Path, gameplay: bool = False, cleanup: str = "unknown") -> dic
         "f10_render_and_close": all(n in names for n in ("menu_open", "menu_draw", "menu_close")),
         "clean_shutdown": "shutdown" in names,
         "loader_cleanup": cleanup,
-        "effects_allowed": False,
+        "effects_allowed": plan["effects_allowed"] and isolation_ready,
+        "isolation_requested": isolated,
+        "isolation_ready": isolation_ready,
+        "isolation_shutdown": isolation_shutdown,
+        "profile_name": plan.get("profile_name", "Retail observation"),
+        "profile_activation_complete": activation_complete,
+        "packages_active": next((int(e.split()[1]) for e in reversed(events) if e.startswith("packages_active ")), None),
+        "packages_loaded": next((int(e.split()[1]) for e in reversed(events) if e.startswith("packages_loaded ")), None),
+        "observed_effect_uses": {kind: names.count("effect_" + kind)
+                                 for kind in ("free_spins", "heal_allies")},
         "in_game_execution_verified": "ready" in names and "frame" in names,
         "gameplay_effects_verified": False,
         "observed_wave_starts": wave_count,
@@ -84,19 +106,54 @@ def report(stage: Path, gameplay: bool = False, cleanup: str = "unknown") -> dic
     }
 
 
+def audit_saves(stage: Path) -> dict:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from src.core.save_backup import SaveBackups
+    from src.runtime.native_trial import game_closed
+    plan = json.loads(_read_text(stage / "prepared.json", 65536))
+    if not plan.get("isolation_requested"):
+        return {"status": "not_checked"}
+    if not game_closed():
+        raise ValueError("Slotbound still running")
+    return SaveBackups(Path(plan["backup_state"])).compare(
+        plan["backup_snapshot"], Path(plan["save_dir"]), confirm_closed=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage", type=Path, required=True)
     parser.add_argument("--gameplay", action="store_true")
     parser.add_argument("--cleanup", choices=("unknown", "removed", "not_removed"), default="unknown")
+    parser.add_argument("--finalize", action="store_true")
+    parser.add_argument("--check-backup", action="store_true")
     args = parser.parse_args()
     try:
         result = report(args.stage, args.gameplay, args.cleanup)
-    except (OSError, ValueError, TypeError, AttributeError) as exc:
+        if args.check_backup:
+            audit = audit_saves(args.stage)
+            print(json.dumps(audit, indent=2))
+            return 0 if audit["status"] == "unchanged" else 2
+        if args.finalize:
+            try:
+                result["save_audit"] = audit_saves(args.stage)
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                result["save_audit"] = {"status":"error","reason":str(exc)}
+            if result["isolation_requested"] and result["save_audit"]["status"] != "unchanged":
+                result["status"] = "retail_isolation_incomplete"
+            with (args.stage / "receipt.json").open("x", encoding="utf-8") as stream:
+                json.dump(result, stream, indent=2)
+        elif (args.stage / "receipt.json").is_file():
+            saved = json.loads(_read_text(args.stage / "receipt.json", MAX_EVIDENCE_BYTES))
+            result["save_audit"] = saved.get("save_audit", {"status": "not_checked"})
+            if result["isolation_requested"] and result["save_audit"]["status"] != "unchanged":
+                result["status"] = "retail_isolation_incomplete"
+            if args.cleanup == "unknown":
+                result["loader_cleanup"] = saved.get("loader_cleanup", "unknown")
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, subprocess.SubprocessError) as exc:
         print(json.dumps({"status": "receipt_refused", "reason": str(exc)}, indent=2))
         return 2
     print(json.dumps(result, indent=2))
-    return 0 if args.cleanup != "not_removed" and result["status"] in (
+    return 0 if result["loader_cleanup"] != "not_removed" and result["status"] in (
         "retail_title_trial_passed", "retail_gameplay_observation_threshold_met"
     ) else 2
 

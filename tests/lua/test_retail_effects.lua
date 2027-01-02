@@ -1,0 +1,31 @@
+-- Synthetic game state only: proves bounds and denial, not retail semantics.
+return function(observer, isolation)
+    local O=assert(loadstring(observer))()
+    local G=assert(loadstring(isolation))()
+    local identity="stock"
+    local fs={setIdentity=function(s) identity=s end,
+        getIdentity=function() return identity end,
+        getSaveDirectory=function() return "C:/saves/"..identity end}
+    local selected="sbse_retail_"..string.rep("a",32)
+    local g=G.install({filesystem=fs},selected,"C:/saves/"..selected)
+    assert(g.valid())
+    fs.setIdentity("stock")
+    assert(g.valid() and fs.getIdentity()==selected)
+    local world={phase="spin",freeSpinCredits=1,battlefield={mode="spin",wave={id=1,active=false}},
+        slot={spin={active=false}}}
+    assert(not O.apply(world,"free_spins",function()return false end) and world.freeSpinCredits==1)
+    assert(O.apply(world,"free_spins",g.valid) and world.freeSpinCredits==6)
+    world.slot.spin.active=true
+    assert(not O.apply(world,"free_spins",g.valid) and world.freeSpinCredits==6)
+    world.slot.spin.active=false;world.freeSpinCredits=995
+    assert(not O.apply(world,"free_spins",g.valid) and world.freeSpinCredits==995)
+    world.phase="battle";world.battlefield.mode="battle";world.battlefield.wave.active=true
+    world.battlefield.allies={{hp=1,maxHp=5},{hp=2,maxhp=6},{hp=0,maxHp=10},{hp=1,maxHp=9,dead=true}}
+    assert(O.apply(world,"heal_allies",g.valid))
+    local a=world.battlefield.allies
+    assert(a[1].hp==5 and a[2].hp==6 and a[3].hp==0 and a[4].hp==1)
+    assert(not O.apply(world,"heal_allies",g.valid))
+    identity="stock"
+    assert(not g.valid() and not O.apply(world,"heal_allies",g.valid))
+    return true
+end

@@ -1,11 +1,20 @@
-# Windows PowerShell 5.1 or PowerShell 7. First live, observation-only trial.
+# Windows PowerShell 5.1 or PowerShell 7. Reviewed retail profile launcher.
 [CmdletBinding()]
 param(
     [string] $Manifest,
     [string] $PythonExe,
     [string] $LovelyZip,
     [switch] $Launch,
-    [switch] $ObserveGameplay
+    [switch] $ObserveGameplay,
+    [switch] $ReviewProfile,
+    [switch] $Profile,
+    [string] $StateDir,
+    [string] $ApprovalSha256,
+    [switch] $Isolated,
+    [switch] $ConfirmOffline,
+    [string] $SaveDir,
+    [switch] $EnableEffects,
+    [string] $IsolationProof
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -16,14 +25,29 @@ if (Get-Process -Name Slotbound -ErrorAction SilentlyContinue) { throw 'Close Sl
 $stage = Join-Path $env:TEMP ('SBSE-Retail-' + [guid]::NewGuid().ToString('N'))
 [void](New-Item -ItemType Directory -Path $stage)
 $runner = Join-Path $PSScriptRoot 'prepare_retail.py'
-$argsList = @('-I','-B',$runner,'--stage',$stage)
+$argsList = @('-I','-B',$runner)
+if ($ReviewProfile) { $argsList += '--review-profile' } else { $argsList += @('--stage',$stage) }
+if ($StateDir) { $argsList += @('--state-dir',$StateDir) }
+if ($Profile) { $argsList += '--profile' }
+if ($ApprovalSha256) { $argsList += @('--expect',$ApprovalSha256) }
+if ($Isolated) {
+    if (!$ConfirmOffline -or !$SaveDir -or !$LovelyZip) {
+        throw 'Isolation requires Steam offline/disconnected, -ConfirmOffline, -SaveDir and a cached -LovelyZip.'
+    }
+    $argsList += @('--isolate','--confirm-offline','--save-dir',$SaveDir)
+}
+if ($EnableEffects) {
+    if (!$Isolated -or !$IsolationProof) { throw 'Effects require isolated mode and an approved prior isolation receipt.' }
+    $argsList += @('--enable-effects','--isolation-proof',$IsolationProof)
+}
 if ($Manifest) { $argsList += @('--manifest',$Manifest) }
 if ($PythonExe) { $raw = & $PythonExe @argsList } else { $raw = & py -3.13 @argsList }
 $code = $LASTEXITCODE
 $raw | Write-Host
 if ($code -ne 0) { throw 'Installation preflight refused. See output above.' }
 $plan = ($raw -join "`n") | ConvertFrom-Json
-if ($plan.build_id -ne '27477013' -or $plan.status -ne 'prepared' -or $plan.effects_allowed) {
+if ($ReviewProfile) { Remove-Item -LiteralPath $stage; return }
+if ($plan.build_id -ne '27477013' -or $plan.status -ne 'prepared' -or $plan.effects_allowed -ne [bool]$EnableEffects -or $plan.isolation_requested -ne [bool]$Isolated) {
     throw 'Invalid prepared trial.'
 }
 if (!$Launch) {
@@ -32,7 +56,10 @@ if (!$Launch) {
 }
 # No automatic gameplay actions. The title-only test does not intentionally
 # change save files; normal game startup/shutdown can still write its own data.
-if ($ObserveGameplay) {
+if ($Isolated) {
+    Write-Warning 'Disposable LOVE save identity; no stock saves copied. Steam offline/disconnected is YOUR confirmation. Direct OS/Steam API writes are not isolated.'
+    if ($EnableEffects) { Write-Warning 'Experimental effects; initially OFF. Enable in native F10 menu only in this disposable run.' }
+} elseif ($ObserveGameplay) {
     Write-Warning 'Gameplay observation uses the normal Steam profile. Back up your saves and use only a disposable unranked run. SBSE effects are blocked.'
 } else {
     Write-Warning 'Title-screen trial only: do not start or overwrite a saved run. This uses the normal Steam profile, not an isolated save.'
@@ -83,11 +110,17 @@ try {
     if ($base.status -ne 'baseline_match' -or $base.build_id -ne $plan.build_id -or $base.game_directory -ne $plan.game) {
         throw 'Game changed during preflight.'
     }
+    if ($Isolated) {
+        $auditArgs = @('-I','-B',(Join-Path $PSScriptRoot 'retail_receipt.py'),'--stage',$stage,'--check-backup')
+        if ($PythonExe) { & $PythonExe @auditArgs } else { & py -3.13 @auditArgs }
+        if ($LASTEXITCODE -ne 0) { throw 'Stock saves changed after backup; refused.' }
+    }
     [IO.File]::Copy($candidate,$loader,$false)
     $installed = $true
     $loaderCreated = [IO.File]::GetCreationTimeUtc($loader)
     $loaderModified = [IO.File]::GetLastWriteTimeUtc($loader)
     Write-Host 'Starting Slotbound via Steam. At the title screen press F10, then Esc. Close Slotbound normally.'
+    if ($ObserveGameplay) { Write-Host 'Play a disposable match: complete at least three spins and start a wave; inspect F10 again before quitting.' }
     Write-Host "Evidence directory: $stage"
     Start-Process -FilePath $steamExe -ArgumentList @('-applaunch','4459590','--disable-console','--mod-dir',('"' + $plan.mods + '"'))
     $deadline = (Get-Date).AddSeconds(90)
@@ -124,7 +157,7 @@ try {
 # Use the standard-library receipt reader rather than serializing Get-Content
 # results, which can include giant PowerShell provider object graphs in 5.1.
 $receiptArgs = @('-I','-B',(Join-Path $PSScriptRoot 'retail_receipt.py'),
-    '--stage',$stage,'--cleanup',$cleanup)
+    '--stage',$stage,'--cleanup',$cleanup,'--finalize')
 if ($ObserveGameplay) { $receiptArgs += '--gameplay' }
 if ($PythonExe) { & $PythonExe @receiptArgs } else { & py -3.13 @receiptArgs }
 exit $LASTEXITCODE

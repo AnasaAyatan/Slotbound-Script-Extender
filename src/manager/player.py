@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import sys
+import os
+import subprocess
 import time
 import tkinter as tk
 from pathlib import Path
@@ -60,13 +62,16 @@ class Player(ManagerWindow):
             row=0, column=0, sticky="w", pady=(12, 8))
         ttk.Label(game, text=(
             "Requires a compatible Slotbound Lua add-on host or an integrated developer build. "
-            "A regular Steam installation does not load this file. Build 27477013 is unverified.\n\n"
+            "The experimental retail launcher supports reviewed Steam build 27477013; gameplay effects are blocked by default.\n\n"
             "1. Start with an empty profile and add Field provisions, or request trusted mods under Mods.\n"
             "2. Export the profile into a new folder. Review the full list before accepting.\n"
-            "3. Use sbse.lua with your isolated host. See docs/game-addon.md for installation and removal."
+            "3. Launch retail from a source checkout, or use sbse.lua with your cooperating host."
             ), wraplength=740, justify="left").grid(row=1, column=0, sticky="w", pady=12)
-        self._buttons(game, [("Add Field provisions", self.add_field_kit),
-                             ("Export sbse.lua", self.export_profile)], row=2)
+        actions = [("Add Field provisions", self.add_field_kit),
+                   ("Export sbse.lua", self.export_profile)]
+        if (Path(__file__).resolve().parents[2] / "tools/Test-SBSERetail.ps1").is_file():
+            actions.append(("Launch retail profile", self.launch_retail))
+        self._buttons(game, actions, row=2)
         ttk.Label(game, text="Only share exports without private settings. Host effects may autosave.",
                   style="Safety.TLabel").grid(row=3, column=0, sticky="w", pady=12)
         self.idle()
@@ -95,6 +100,35 @@ class Player(ManagerWindow):
 
     def add_field_kit(self):
         self._action("Add Field provisions", lambda: game_export.add_starter(self.manager))
+
+    def launch_retail(self):
+        try:
+            if os.name != "nt":
+                raise ValueError("Retail launcher requires Windows")
+            if self.companion:
+                raise ValueError("Disconnect the external F10 companion before launching the native menu")
+            from tools.prepare_retail import review_profile
+            report, _ = review_profile(self.manager.root)
+            mods = "\n".join(f"{p['id']}  {p['version']}  {p['content_sha256'][:12]}"
+                             for p in report["packages"])
+            if not messagebox.askyesno("Launch reviewed retail profile?",
+                    f"Profile: {report['profile']}\n\n{mods}\n\n"
+                    "Only run trusted Lua; this is not a security sandbox. "
+                    "Normal Steam saves are used; back them up and use a disposable unranked run. "
+                    "Effects are blocked. Close Slotbound first. A separate PowerShell window "
+                    "will manage the loader and display the receipt.",
+                    parent=self.root, default="no"):
+                return
+            if self.session:
+                self.end_session()
+            launcher = Path(__file__).resolve().parents[2] / "tools/Test-SBSERetail.ps1"
+            subprocess.Popen(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "RemoteSigned",
+                              "-File", str(launcher), "-Launch", "-ObserveGameplay", "-Profile",
+                              "-ApprovalSha256", report["approval_sha256"], "-StateDir", str(self.manager.root),
+                              "-Manifest", report["manifest"], "-PythonExe", sys.executable],
+                             creationflags=subprocess.CREATE_NEW_CONSOLE)
+        except ERRORS as exc:
+            messagebox.showerror("Cannot launch retail profile", str(exc), parent=self.root)
 
     def export_profile(self):
         try:

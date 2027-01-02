@@ -75,10 +75,11 @@ def read_source(root: Path, item: dict) -> str:
     return raw.decode("utf-8-sig")
 
 
-def review(manager: Manager, engine: str) -> tuple[dict, dict]:
+def review(manager: Manager, engine: str, *, scan_game: bool = False,
+           manifest: Path | None = None) -> tuple[dict, dict]:
     if engine not in ("lua51", "luajit21"):
         raise PlanError("Unsupported independent Lua engine")
-    plan = prepare(manager)
+    plan = prepare(manager, scan_game=scan_game, manifest=manifest)
     if len(plan["packages"]) > MAX_PACKAGES or not plan["packages"]:
         raise PlanError("Select between 1 and 128 compatible packages")
     packages = []
@@ -88,7 +89,7 @@ def review(manager: Manager, engine: str) -> tuple[dict, dict]:
         packages.append({"id": item["id"], "requires": item["requires"],
                          "config": plain(item["config"]), "source": source})
         summaries.append({key: item[key] for key in ("id", "version", "entrypoint", "content_sha256")})
-    if prepare(manager) != plan:
+    if prepare(manager, scan_game=scan_game, manifest=manifest) != plan:
         raise PlanError("Package or profile changed during review")
     payload = {"engine": engine, "packages": packages, "plan_sha256": plan["plan_sha256"]}
     approval = digest(payload)

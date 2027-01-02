@@ -17,12 +17,15 @@ The community API v1 release targets build 27012123.
 
 ### Experimental retail startup trial
 
-The development source now includes a Lovely-backed, observation-only trial for
-the reviewed Steam build. It starts the bundled Field provisions package inside
-the game, exposes the F10 observation menu and records actual callback evidence.
-The F10 title-screen menu and shutdown callback have been observed on the
-reviewed retail build. Gameplay event mapping, loader cleanup receipt, save
-isolation and effects remain unverified. Arbitrary user profiles are not enabled. See the [retail trial instructions](docs/retail-lovely-trial.md).
+The development source includes a Lovely-backed retail loader for build
+27477013. Live testing confirms the native F10 menu, frame and shutdown
+callbacks, loader cleanup, and the spin counter advancing from zero to two.
+The manager can now review, stage and launch a dependency-ordered installed
+profile; the native menu exposes package toggles, mod panels and inventory.
+An experimental disposable LÖVE identity and two bounded item effects are
+implemented but **not yet validated on retail**. Effects are blocked by
+default and require a prior isolated observation receipt. See the
+[retail trial instructions](docs/retail-lovely-trial.md).
 The published preview.2 download is unchanged.
 
 ## Stable Companion 0.2.0

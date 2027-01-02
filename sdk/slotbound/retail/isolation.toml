@@ -1,0 +1,15 @@
+[[patches]]
+[patches.module]
+name = "sbse_retail_isolation"
+source = "isolation.lua"
+
+[[patches]]
+[patches.pattern]
+target = '=[love "boot.lua"]'
+pattern = "function love.init()"
+position = "after"
+match_indent = true
+times = 1
+payload = '''
+require("sbse_retail_isolation")
+'''

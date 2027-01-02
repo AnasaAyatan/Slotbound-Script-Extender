@@ -1,5 +1,5 @@
 -- Fixture: no Steam, Lovely DLL, native game, or game data.
-return function(source, path)
+return function(source, path, isolated)
     local calls, renders, depth=0,0,0
     local function nop() end
     local originalUpdate=function() calls=calls+1 end
@@ -16,7 +16,8 @@ return function(source, path)
             translate=nop,scale=nop,rectangle=nop,print=nop}}
     local keyDispatch,releaseDispatch=function() end,function() end
     love.handlers={keypressed=keyDispatch,keyreleased=releaseDispatch}
-    phase="menu";battlefield=nil;slot=nil
+    phase="menu";battlefield=nil;slot=nil;freeSpinCredits=0
+    if isolated then package.loaded["sbse_retail_isolation"]={valid=function() return true end} end
     assert(assert(loadstring(source))())
     local loop=love.run()
     assert(loop()=="native loop")
@@ -25,6 +26,9 @@ return function(source, path)
     assert(calls==1 and renders==1)
     love.handlers.keypressed("f10","f10",false)
     love.draw()
+    if isolated then
+        love.handlers.keypressed("return","return",false) -- Mode, effects on
+    end
     love.update(.01)
     assert(calls==1 and depth==0)
     love.handlers.keyreleased("f10")
@@ -44,6 +48,15 @@ return function(source, path)
     love.handlers.keypressed("f10","f10",false)
     love.draw()
     assert(battlefield.allies[1].hp==1 and depth==0)
+    if isolated then
+        for i=1,7 do love.handlers.keypressed("down","down",false) end
+        love.handlers.keypressed("return","return",false)
+        assert(freeSpinCredits==5,"voucher did not apply")
+        love.handlers.keypressed("return","return",false)
+        assert(freeSpinCredits==5,"voucher spent twice")
+    else
+        assert(freeSpinCredits==0)
+    end
     love.handlers.keypressed("escape","escape",false)
     love.quit()
     assert(love.update==originalUpdate and love.draw==originalDraw and love.keypressed==nil
@@ -56,5 +69,11 @@ return function(source, path)
         assert(data:find("fixture "..event.."\n",1,true), "missing event "..event)
     end
     assert(not data:find("adapter_error",1,true))
+    if isolated then
+        assert(data:find("effect_free_spins 1",1,true))
+        assert(data:find("isolation_ready 0",1,true))
+        assert(data:find("isolation_shutdown 0",1,true))
+        package.loaded["sbse_retail_isolation"]=nil
+    end
     return true
 end
