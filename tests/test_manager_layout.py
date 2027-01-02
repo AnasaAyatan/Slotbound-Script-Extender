@@ -128,14 +128,19 @@ class RealLayoutTests(unittest.TestCase):
             for size in ("870x640", "1160x790"):
                 root.geometry(size)
                 root.update_idletasks()
+                # Windows delivers initial notebook/window map events through
+                # Tk's event loop, not only idle geometry processing.
+                root.update()
                 for widget in (view.auto_status, view.auto_detail, view.status_label):
-                    self.assertTrue(widget.winfo_ismapped())
-                    self.assertGreater(widget.winfo_height(), 18)
+                    context = f"{size}: {widget} ({widget.winfo_class()})"
+                    self.assertTrue(widget.winfo_ismapped(), context)
+                    self.assertGreater(widget.winfo_height(), 18, context)
                     self.assertLessEqual(widget.winfo_rooty()+widget.winfo_height(),
-                        root.winfo_rooty()+root.winfo_height()+2)
+                        root.winfo_rooty()+root.winfo_height()+2, context)
                 for row in (3,5):
                     for bar in view.play_page.grid_slaves(row=row, column=0):
                         for button in bar.winfo_children():
-                            self.assertTrue(button.winfo_ismapped())
+                            context = f"{size}: {button.cget('text')}"
+                            self.assertTrue(button.winfo_ismapped(), context)
                             self.assertLessEqual(button.winfo_rootx()+button.winfo_width(),
-                                root.winfo_rootx()+root.winfo_width()+2)
+                                root.winfo_rootx()+root.winfo_width()+2, context)
