@@ -71,6 +71,16 @@ class RetailReceiptTests(unittest.TestCase):
         self.assertIn("game_update_callback_replaced",result["observation_findings"])
         self.assertEqual(result["observation_trace"]["raw_spin_rises"],3)
 
+    def test_managed_session_detects_mod_failure_even_after_reload(self):
+        self.write(["boot 0","packages_active 2","packages_failed 0","packages_blocked 0",
+                    "packages_loaded 2","ready 0","frame 0","packages_failed 1",
+                    "packages_blocked 1","packages_active 0","packages_failed 0",
+                    "packages_blocked 0","packages_active 2","shutdown 0"])
+        result=retail_receipt.report(self.stage, True, "removed", managed=True)
+        self.assertFalse(result["session_completed"])
+        self.assertEqual(result["runtime_package_failures_observed"],1)
+        self.assertEqual(result["runtime_package_blocks_observed"],1)
+
     def test_absent_evidence(self):
         result = retail_receipt.report(self.stage)
         self.assertEqual(result["status"], "retail_trial_incomplete")

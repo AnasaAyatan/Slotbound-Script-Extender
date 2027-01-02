@@ -20,23 +20,34 @@ from src.runtime.session_plan import PlanError
 MODULES = ("runtime/sbse_runtime", "runtime/package_host", "runtime/game_session",
            "ui/game_menu", "runtime/love_game", "runtime/slotbound_addon")
 STARTER = "sbse.provisions"
+METRICS = "sbse.run-metrics"
+
+
+def add_example(manager: Manager, mid: str) -> None:
+    if mid not in (STARTER, METRICS):
+        raise PlanError("Unknown in-game example")
+    source = ROOT / "examples" / "game" / mid
+    if mid in manager.packages.inventory():
+        for name in ("mod.json", "main.lua"):
+            existing = manager.packages.mods / mid / name
+            if _linked(existing) or existing.read_bytes() != (source / name).read_bytes():
+                raise PlanError(f"Existing {mid} differs from the example. Review it under Mods.")
+    else:
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / (mid + ".zip")
+            with zipfile.ZipFile(path, "x") as z:
+                for name in ("mod.json", "main.lua"):
+                    z.write(source / name, mid + "/" + name)
+            manager.install(path)
+    manager.request(mid, True, manager.profiles.snapshot()["active_profile"])
 
 
 def add_starter(manager: Manager) -> None:
-    source = ROOT / "examples" / "game" / STARTER
-    if STARTER in manager.packages.inventory():
-        for name in ("mod.json", "main.lua"):
-            existing = manager.packages.mods / STARTER / name
-            if _linked(existing) or existing.read_bytes() != (source / name).read_bytes():
-                raise PlanError("Existing Field provisions differs from the example. Review it under Mods.")
-    else:
-        with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / (STARTER + ".zip")
-            with zipfile.ZipFile(path, "x") as z:
-                for name in ("mod.json", "main.lua"):
-                    z.write(source / name, STARTER + "/" + name)
-            manager.install(path)
-    manager.request(STARTER, True, manager.profiles.snapshot()["active_profile"])
+    add_example(manager, STARTER)
+
+
+def add_metrics(manager: Manager) -> None:
+    add_example(manager, METRICS)
 
 
 def literal(value):

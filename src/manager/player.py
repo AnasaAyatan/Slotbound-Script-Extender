@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import sys
 import os
-import subprocess
+import json
 import time
 import tkinter as tk
 from pathlib import Path
@@ -22,6 +22,9 @@ from .window_follow import fit_panel
 class Player(ManagerWindow):
     def __init__(self, root, manager):
         self.session = self.companion = self.api = self.hud = None
+        self.retail = None
+        self.retail_rows = {}
+        self.retail_last_refresh = 0
         self.page_index = 0
         self.last_cards = None
         self.last_labels = []
@@ -58,22 +61,40 @@ class Player(ManagerWindow):
         self.page_info.pack(side="left", padx=8)
         self.log = self._text(self.home, row=4, height=3, weight=1)
         game = self._page("In-game Lua")
-        ttk.Label(game, text="Export a game profile", style="Heading.TLabel").grid(
-            row=0, column=0, sticky="w", pady=(12, 8))
-        ttk.Label(game, text=(
-            "Requires a compatible Slotbound Lua add-on host or an integrated developer build. "
-            "The experimental retail launcher supports reviewed Steam build 27477013; gameplay effects are blocked by default.\n\n"
-            "1. Start with an empty profile and add Field provisions, or request trusted mods under Mods.\n"
-            "2. Export the profile into a new folder. Review the full list before accepting.\n"
-            "3. Launch retail from a source checkout, or use sbse.lua with your cooperating host."
-            ), wraplength=740, justify="left").grid(row=1, column=0, sticky="w", pady=12)
-        actions = [("Add Field provisions", self.add_field_kit),
-                   ("Export sbse.lua", self.export_profile)]
-        if (Path(__file__).resolve().parents[2] / "tools/Test-SBSERetail.ps1").is_file():
-            actions.append(("Launch retail profile", self.launch_retail))
-        self._buttons(game, actions, row=2)
-        ttk.Label(game, text="Only share exports without private settings. Host effects may autosave.",
-                  style="Safety.TLabel").grid(row=3, column=0, sticky="w", pady=12)
+        source_launcher = (Path(__file__).resolve().parents[2] / "tools/Test-SBSERetail.ps1").is_file()
+        if source_launcher:
+            from .retail_runs import RetailRuns
+            self.retail = RetailRuns(self.manager.root)
+            ttk.Label(game, text="Retail game sessions", style="Heading.TLabel").grid(
+                row=0, column=0, sticky="w", pady=(2, 6))
+            ttk.Label(game, text="Choose an installed profile and launch through SBSE for native F10 mods. "
+                "Retail effects stay blocked; normal game saves can still change. Close Slotbound normally.",
+                style="Muted.TLabel", wraplength=780, justify="left").grid(row=1, column=0, sticky="w", pady=(0,8))
+            self._buttons(game, [("Launch retail profile", self.launch_retail),
+                                 ("Isolated observation", lambda: self.launch_retail(isolate=True)),
+                                 ("Export sbse.lua", self.export_profile)], row=2)
+            self._buttons(game, [("Add Field provisions", self.add_field_kit),
+                                 ("Add Run metrics", self.add_metrics),
+                                 ("Refresh history", self.refresh_retail)], row=3)
+            self.retail_status = ttk.Label(game, text="No managed retail session", style="Muted.TLabel", wraplength=780)
+            self.retail_status.grid(row=4, column=0, sticky="w", pady=(4,6))
+            self.retail_tree = self._tree(game, [("date","Started (local)",150),("profile","Profile",125),
+                ("mode","Mode",105),("status","Session",200),("spins","Spins",65),("waves","Waves",65)], row=5, height=4)
+            self.retail_tree.bind("<<TreeviewSelect>>", lambda event: self.show_retail())
+            self._buttons(game, [("Copy receipt", self.copy_retail_receipt),
+                                 ("Open session folder", self.open_retail_folder)], row=6)
+            self.retail_details = self._text(game, row=7, height=5)
+            self.refresh_retail()
+        else:
+            ttk.Label(game, text="Export a game profile", style="Heading.TLabel").grid(
+                row=0, column=0, sticky="w", pady=(12, 8))
+            ttk.Label(game, text="Requires a compatible Slotbound Lua add-on host or an integrated developer build. "
+                "Select trusted packages and export the reviewed profile.", wraplength=740, justify="left"
+                ).grid(row=1, column=0, sticky="w", pady=12)
+            self._buttons(game, [("Add Field provisions", self.add_field_kit),
+                                 ("Export sbse.lua", self.export_profile)], row=2)
+            ttk.Label(game, text="Only share exports without private settings. Host effects may autosave.",
+                      style="Safety.TLabel").grid(row=3, column=0, sticky="w", pady=12)
         self.idle()
         root.after(200, self.pulse)
 
@@ -86,6 +107,15 @@ class Player(ManagerWindow):
         self.set_badge()
 
     def set_badge(self):
+        if self.retail and self.retail.running():
+            current = self.retail_rows.get(self.retail.current, {})
+            verified = current.get("status") == "Native Lua running"
+            self.badge.configure(text="RETAIL / " + ("LUA ON" if verified else "STARTING"),
+                                 foreground=ACCENT if verified else MUTED)
+            self.link.configure(state="disabled")
+            return
+        if not self.companion:
+            self.link.configure(state="normal")
         self.badge.configure(text=("F10 CONNECTED" if self.companion else "DESKTOP") +
                              ("  /  LUA ON" if self.session else "  /  LUA OFF"),
                              foreground=ACCENT if self.session else MUTED)
@@ -101,34 +131,134 @@ class Player(ManagerWindow):
     def add_field_kit(self):
         self._action("Add Field provisions", lambda: game_export.add_starter(self.manager))
 
-    def launch_retail(self):
+    def add_metrics(self):
+        self._action("Add Run metrics", lambda: game_export.add_metrics(self.manager))
+
+    def launch_retail(self, isolate=False):
         try:
-            if os.name != "nt":
-                raise ValueError("Retail launcher requires Windows")
+            if not self.retail or os.name != "nt":
+                raise ValueError("Retail launcher requires a Windows source checkout")
+            if self.retail.running():
+                raise ValueError("A managed retail session is already running")
             if self.companion:
                 raise ValueError("Disconnect the external F10 companion before launching the native menu")
             from tools.prepare_retail import review_profile
             report, _ = review_profile(self.manager.root)
             mods = "\n".join(f"{p['id']}  {p['version']}  {p['content_sha256'][:12]}"
                              for p in report["packages"])
+            save_dir = lovely_zip = None
+            if isolate:
+                save_dir = filedialog.askdirectory(title="Select actual stock save folder containing save_fallback.dat",
+                    initialdir=os.environ.get("APPDATA"), parent=self.root, mustexist=True)
+                if not save_dir:
+                    return
+                if not (Path(save_dir) / "save_fallback.dat").is_file():
+                    raise ValueError("Select the stock directory containing save_fallback.dat")
+                if not self.retail.cached_archive():
+                    lovely_zip = filedialog.askopenfilename(title="Select the pinned Lovely v0.10.0 ZIP from a previous launch",
+                        filetypes=[("ZIP archive","*.zip")], parent=self.root)
+                    if not lovely_zip:
+                        return
+            warning = ("Confirm Steam is already in Offline Mode and network access is disconnected. "
+                       "This creates an experimental fresh LÖVE save identity and backs up recognized saves. "
+                       "It does not isolate direct OS or Steam API writes. No effects."
+                       if isolate else "Normal Steam saves are used; back them up and use a disposable unranked run. "
+                       "Effects are blocked.")
             if not messagebox.askyesno("Launch reviewed retail profile?",
-                    f"Profile: {report['profile']}\n\n{mods}\n\n"
-                    "Only run trusted Lua; this is not a security sandbox. "
-                    "Normal Steam saves are used; back them up and use a disposable unranked run. "
-                    "Effects are blocked. Close Slotbound first. A separate PowerShell window "
-                    "will manage the loader and display the receipt.",
+                    f"Profile: {report['profile']}\n\n{mods}\n\nOnly run trusted Lua; not a security sandbox. "
+                    + warning + " Close Slotbound first. The launcher keeps running if this manager closes; quit the game normally.",
                     parent=self.root, default="no"):
                 return
             if self.session:
                 self.end_session()
-            launcher = Path(__file__).resolve().parents[2] / "tools/Test-SBSERetail.ps1"
-            subprocess.Popen(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "RemoteSigned",
-                              "-File", str(launcher), "-Launch", "-ObserveGameplay", "-Profile",
-                              "-ApprovalSha256", report["approval_sha256"], "-StateDir", str(self.manager.root),
-                              "-Manifest", report["manifest"], "-PythonExe", sys.executable],
-                             creationflags=subprocess.CREATE_NEW_CONSOLE)
-        except ERRORS as exc:
+            run_id = self.retail.start(report, state=self.manager.root, isolate=isolate,
+                              confirm_offline=isolate, save_dir=save_dir, lovely_zip=lovely_zip)
+            self.message.set("Retail launcher started. See native F10 and session history.")
+            self.refresh_retail()
+            if run_id in self.retail_rows:
+                self.retail_tree.selection_set(run_id)
+                self.show_retail()
+            self.set_badge()
+        except (*ERRORS, tk.TclError) as exc:
             messagebox.showerror("Cannot launch retail profile", str(exc), parent=self.root)
+
+    def refresh_retail(self):
+        if not self.retail:
+            return
+        from datetime import datetime
+        try:
+            self.retail.poll()
+            rows = self.retail.history()
+            selected = self.retail_tree.selection()
+            wanted = selected[0] if selected else (self.retail.current or (rows[0]["run_id"] if rows else None))
+            self.retail_rows = {row["run_id"]: row for row in rows}
+            existing = set(self.retail_tree.get_children())
+            for row in rows:
+                mid = row["run_id"]
+                stamp = row.get("created_utc", "")
+                try:
+                    stamp = datetime.fromisoformat(stamp).astimezone().strftime("%b %d %H:%M")
+                except ValueError:
+                    pass
+                values = (stamp, row["profile"], "Isolated" if row.get("isolated") else "Observation",
+                          row["status"], row["spins"] if row["spins"] is not None else "—",
+                          row["waves"] if row["waves"] is not None else "—")
+                if mid in existing:
+                    self.retail_tree.item(mid, values=values)
+                    existing.remove(mid)
+                else:
+                    self.retail_tree.insert("", "end", iid=mid, values=values)
+                self.retail_tree.move(mid,"","end")
+            for mid in existing:
+                self.retail_tree.delete(mid)
+            if wanted in self.retail_rows:
+                self.retail_tree.selection_set(wanted)
+            current = self.retail_rows.get(self.retail.current, {})
+            self.retail_status.configure(text=(f"Current: {current['status']} · {current['profile']}"
+                if current else "Choose a profile, then launch. Session receipts are retained locally."))
+            self.show_retail()
+            self.set_badge()
+        except (*ERRORS, tk.TclError) as exc:
+            self.retail_status.configure(text="History: " + str(exc))
+
+    def selected_retail(self):
+        selection = self.retail_tree.selection()
+        return self.retail_rows.get(selection[0]) if selection else None
+
+    def show_retail(self):
+        selected = self.selected_retail()
+        if not selected:
+            self._write(self.retail_details, "No session selected.")
+            self._retail_detail_text = None
+            return
+        try:
+            receipt = selected.get("receipt")
+            text = (json.dumps(receipt, indent=2, ensure_ascii=False) if receipt else
+                    "No receipt yet. Launcher log follows.")
+            log = self.retail.log_tail(selected["run_id"])
+            detail = text + ("\n\n--- Launcher log ---\n" + log if log else "")
+            if detail != getattr(self, "_retail_detail_text", None):
+                self._write(self.retail_details, detail)
+                self._retail_detail_text = detail
+        except ERRORS as exc:
+            self._write(self.retail_details, str(exc))
+
+    def copy_retail_receipt(self):
+        selected = self.selected_retail()
+        if selected and selected.get("receipt"):
+            self.root.clipboard_clear()
+            self.root.clipboard_append(json.dumps(selected["receipt"], indent=2, ensure_ascii=False))
+            self.message.set("Copied session receipt.")
+        else:
+            self.message.set("No receipt available yet.")
+
+    def open_retail_folder(self):
+        selected = self.selected_retail()
+        if selected and os.name == "nt":
+            try:
+                os.startfile(str(self.retail.path(selected["run_id"])))
+            except ERRORS as exc:
+                self.message.set(str(exc))
 
     def export_profile(self):
         try:
@@ -151,6 +281,8 @@ class Player(ManagerWindow):
 
     def start_session(self):
         try:
+            if self.retail and self.retail.running():
+                raise ValueError("Native retail Lua is already running; do not start the external companion")
             review = panels.plan(self.manager)
             mods = "\n".join(f"{p['id']}  {p['version']}   /   {p['content_sha256'][:12]}"
                              for p in review["packages"])
@@ -237,6 +369,9 @@ class Player(ManagerWindow):
                 self.message.set(str(exc))
 
     def connect(self):
+        if self.retail and self.retail.running():
+            self.message.set("Native retail F10 is already managed by SBSE.")
+            return
         if self.companion:
             self.companion.return_to_game()
             return
@@ -247,6 +382,12 @@ class Player(ManagerWindow):
             report = live.inspect_live(found[0])
             if report["status"] != "live_baseline_match" or report["runtime_allowed"] is not False:
                 raise ValueError("Open the supported game through Steam first.\n" + report["reason"])
+            # Also refuse an already-running native/modded game after the
+            # desktop manager was closed/reopened during a managed launch.
+            game = Path(report["compatibility"]["game_directory"])
+            if any((game / name).exists() or (game / name).is_symlink()
+                   for name in ("winmm.dll","version.dll")):
+                raise ValueError("A game loader is present. Use native F10 instead of the external companion.")
             api = WindowsWindow(report["process"])
             if not messagebox.askokcancel("Connect to Slotbound",
                     "Focus Slotbound and press F10 to show or hide the manager. Use windowed or borderless mode "
@@ -306,6 +447,10 @@ class Player(ManagerWindow):
             self.hud.deiconify()
 
     def pulse(self):
+        if self.retail and time.monotonic() - self.retail_last_refresh >= 1.5:
+            self.retail_last_refresh = time.monotonic()
+            if self.retail.process is not None or self.tabs.tab(self.tabs.select(),"text") == "In-game Lua":
+                self.refresh_retail()
         if self.session:
             try:
                 now = time.monotonic()

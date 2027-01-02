@@ -26,6 +26,11 @@ An experimental disposable LÖVE identity and two bounded item effects are
 implemented but **not yet validated on retail**. Effects are blocked by
 default and require a prior isolated observation receipt. See the
 [retail trial instructions](docs/retail-lovely-trial.md).
+The source-checkout manager's **In-game Lua** tab has a native launch
+workflow with local session history, automatic receipts/logs, a verified
+Lovely archive cache, and separate normal/isolated observation modes.
+Normal play does not require QA milestones. The new read-only **Run metrics**
+example can be installed alongside Field provisions.
 The published preview.2 download is unchanged.
 
 ## Stable Companion 0.2.0

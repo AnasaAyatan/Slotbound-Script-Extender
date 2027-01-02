@@ -4,9 +4,30 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import tomllib
 import unittest
+import zipfile
 from unittest.mock import patch
 
 from tools import prepare_retail as retail
+
+
+def multi_profile(root):
+    from src.manager.controller import Manager
+    from src.runtime.game_export import add_starter, add_metrics
+    from src.runtime.package_runner import review
+    manager=Manager(root/"state")
+    add_starter(manager);add_metrics(manager)
+    manifest={"schema_version":1,"id":"fixture.dependent","name":"Fixture dependent",
+              "version":"1.0.0","entrypoint":"main.lua","requires_sbse":">=0.1.0 <1.0.0",
+              "requires":{"sbse.provisions":"*"}}
+    archive=root/"dependent.zip"
+    with zipfile.ZipFile(archive,"x") as z:
+        z.writestr("fixture.dependent/mod.json",json.dumps(manifest))
+        z.writestr("fixture.dependent/main.lua",'return {on_load=function(api) api.panel("Dependent","Active") end}')
+    manager.install(archive)
+    manager.request("fixture.dependent",True,"default")
+    summary,payload=review(manager,"luajit21")
+    assert summary["load_order"][0]=="sbse.provisions"
+    return summary,payload
 
 
 class RetailTrialTests(unittest.TestCase):
@@ -112,6 +133,13 @@ class RetailTrialTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,"successful"):
                     retail.verify_proof(stage)
 
+    def test_installed_multiple_game_mod_plan(self):
+        with TemporaryDirectory() as folder:
+            summary,payload=multi_profile(Path(folder))
+            self.assertEqual(set(summary["load_order"]),{"sbse.provisions","sbse.run-metrics","fixture.dependent"})
+            self.assertEqual(payload["packages"][0]["id"],"sbse.provisions")
+            self.assertTrue(all(p["source"] for p in payload["packages"]))
+
     def test_fixture_on_lua51_and_luajit(self):
         if not importlib.util.find_spec("lupa"):
             self.skipTest("Install the pinned Lua test dependency")
@@ -129,6 +157,13 @@ class RetailTrialTests(unittest.TestCase):
                 recovery = Path(temp)/"recovery.txt"
                 recovery_fixture = vm.execute((retail.ROOT/"tests/lua/test_retail_recovery.lua").read_bytes())
                 self.assertTrue(recovery_fixture(retail.build_observer("fixture",recovery),str(recovery)))
+                multi_root=Path(temp)/"multi";multi_root.mkdir()
+                summary,payload=multi_profile(multi_root)
+                multi_evidence=multi_root/"receipt.txt"
+                multi_body=retail.build_observer("fixture",multi_evidence,payload["packages"],
+                                                profile=summary["profile"],starter=False)
+                profile_fixture=vm.execute((retail.ROOT/"tests/lua/test_retail_profiles.lua").read_bytes())
+                self.assertTrue(profile_fixture(multi_body,str(multi_evidence)))
                 effects = vm.execute((retail.ROOT/"tests/lua/test_retail_effects.lua").read_bytes())
                 self.assertTrue(effects((retail.SDK/"observer.lua").read_bytes(),
                                         (retail.SDK/"isolation.lua").read_bytes()))

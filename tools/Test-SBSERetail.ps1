@@ -6,6 +6,8 @@ param(
     [string] $LovelyZip,
     [switch] $Launch,
     [switch] $ObserveGameplay,
+    [switch] $Managed,
+    [string] $StageDirectory,
     [switch] $ReviewProfile,
     [switch] $Profile,
     [string] $StateDir,
@@ -22,8 +24,18 @@ $expectedZip = '7f481f984ab8ee633c90ce18220c88a2da8f93ca86b6c3e3ff70a725c05807ab
 $expectedDll = '6f707d32ff022f155584340bfb19cd93205cb47234e8bec80ccfc747222dfea2'
 $url = 'https://github.com/ethangreen-dev/lovely-injector/releases/download/v0.10.0/lovely-x86_64-pc-windows-msvc.zip'
 if (Get-Process -Name Slotbound -ErrorAction SilentlyContinue) { throw 'Close Slotbound before the test.' }
-$stage = Join-Path $env:TEMP ('SBSE-Retail-' + [guid]::NewGuid().ToString('N'))
-[void](New-Item -ItemType Directory -Path $stage)
+if ($StageDirectory) {
+    if (!$Launch -or $ReviewProfile -or !$Managed) { throw 'A supplied stage is for a managed launch only.' }
+    $stageItem = Get-Item -LiteralPath $StageDirectory -ErrorAction Stop
+    if (!$stageItem.PSIsContainer -or ($stageItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        @(Get-ChildItem -LiteralPath $stageItem.FullName -Force).Count -ne 0) {
+        throw 'Choose an empty, non-linked managed stage directory.'
+    }
+    $stage = $stageItem.FullName
+} else {
+    $stage = Join-Path $env:TEMP ('SBSE-Retail-' + [guid]::NewGuid().ToString('N'))
+    [void](New-Item -ItemType Directory -Path $stage)
+}
 $runner = Join-Path $PSScriptRoot 'prepare_retail.py'
 $argsList = @('-I','-B',$runner)
 if ($ReviewProfile) { $argsList += '--review-profile' } else { $argsList += @('--stage',$stage) }
@@ -119,8 +131,12 @@ try {
     $installed = $true
     $loaderCreated = [IO.File]::GetCreationTimeUtc($loader)
     $loaderModified = [IO.File]::GetLastWriteTimeUtc($loader)
-    Write-Host 'Starting Slotbound via Steam. At the title screen press F10, then Esc. Close Slotbound normally.'
-    if ($ObserveGameplay) { Write-Host 'Play a disposable match: complete at least three spins and start a wave; inspect F10 again before quitting.' }
+    if ($Managed) {
+        Write-Host 'Starting Slotbound through Steam. Press F10 for native mods. Quit the game normally to finalize the session.'
+    } else {
+        Write-Host 'Starting Slotbound via Steam. At the title screen press F10, then Esc. Close Slotbound normally.'
+    }
+    if ($ObserveGameplay -and !$Managed) { Write-Host 'Play a disposable match: complete at least three spins and start a wave; inspect F10 again before quitting.' }
     Write-Host "Evidence directory: $stage"
     Start-Process -FilePath $steamExe -ArgumentList @('-applaunch','4459590','--disable-console','--mod-dir',('"' + $plan.mods + '"'))
     $deadline = (Get-Date).AddSeconds(90)
@@ -159,5 +175,6 @@ try {
 $receiptArgs = @('-I','-B',(Join-Path $PSScriptRoot 'retail_receipt.py'),
     '--stage',$stage,'--cleanup',$cleanup,'--finalize')
 if ($ObserveGameplay) { $receiptArgs += '--gameplay' }
+if ($Managed) { $receiptArgs += '--managed' }
 if ($PythonExe) { & $PythonExe @receiptArgs } else { & py -3.13 @receiptArgs }
 exit $LASTEXITCODE

@@ -170,3 +170,50 @@ each, open F10, then quit normally. Inspect the receipt's spin count and
 `observation_findings`. These diagnostics and the synthetic regression
 fixtures do not establish that the revised mapping works in the real game
 until another retail test succeeds.
+
+
+## Managed play and session history
+
+In the source checkout, the **In-game Lua** tab is now the retail dashboard.
+Select the persistent profile, install/request the mods you want, and choose
+**Launch retail profile**. After approval, the independent launcher stages it
+under the manager's local storage and automatically watches for game exit and
+cleans up its owned loader. Native F10 does not require the desktop companion.
+The badge reflects observed in-process callbacks rather than simply claiming
+a running Lua process. Managed sessions do not require an F10 checklist, a
+minimum number of spins, or a battle; QA receipts retain independent thresholds.
+A completed session still requires orderly startup, frame, shutdown and
+loader cleanup evidence, with no observed plugin failure.
+
+The dashboard shows session history, profile, mode, observed spins and waves;
+select a session for the receipt and launcher log. **Copy receipt** copies the
+current observation or finished receipt. **Open session folder** opens the
+local managed run. Receipt data is not uploaded. There is no automatic export
+or sharing. Keep the full run folder private: it contains staged Lua and
+profile configuration. Closing the manager does not terminate the launcher;
+close Slotbound normally. Reopening the manager preserves history, but
+cannot independently confirm a previously detached launch remains alive.
+The manager caches the exact pinned Lovely ZIP after a completed launch
+and verifies it on every reuse. A changed archive is refused.
+
+**Isolated observation** uses the same reviewed profile and requires selecting
+the actual stock save folder, a verified Lovely ZIP (or cache), and explicit
+offline/disconnected confirmation. This does not enable item effects.
+The guarded CLI remains available for the later effect-validation milestone.
+
+### Mod authoring example
+
+**Add Run metrics** installs an original read-only package from
+`examples/game/sbse.run-metrics`. It displays completed spins, wave starts,
+active time and optional phase, and has a Reset panel button. Reset only
+changes its own counters. Field provisions and Run metrics can coexist.
+The existing package manager handles ZIP install, configuration, selection,
+dependency ordering and recovery. Native package toggles are session-local;
+failed plugins and dependent blocks are counted in the receipt without
+copying arbitrary mod logs. A synthetic three-package fixture tests
+dependency disable/re-enable and both real example entrypoints.
+
+The manager dashboard and the example are source-branch features until a
+later validated release. Actual event semantics, isolated identity and
+effect application still require retail validation; successful fixtures are
+not evidence of a real game's behavior.

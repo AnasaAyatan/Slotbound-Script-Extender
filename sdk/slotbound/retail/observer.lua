@@ -176,9 +176,22 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                 assert(#report.plugins==1 and report.plugins[1].id=="sbse.provisions"
                     and report.plugins[1].status=="active","starter did not activate")
             end
-            local active=0
-            for _,p in ipairs(report.plugins) do if p.status=="active" then active=active+1 end end
-            emit("packages_active",active)
+            local lastHealth={}
+            local function publish_health(r)
+                local health={active=0,failed=0,blocked=0}
+                for _,p in ipairs(r.plugins) do
+                    if health[p.status]~=nil then health[p.status]=health[p.status]+1 end
+                end
+                -- Counters only; arbitrary mod log messages and settings are
+                -- deliberately excluded from the persistent session receipt.
+                for _,status in ipairs({"active","failed","blocked"}) do
+                    if health[status]~=lastHealth[status] then
+                        emit("packages_"..status,health[status])
+                    end
+                end
+                lastHealth=health
+            end
+            publish_health(report)
             emit("packages_loaded",#report.plugins)
             local function forward(name,...)
                 local callback=previous[name]
@@ -220,12 +233,8 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                         enabled[pkg.id]=enabled[pkg.id]==false
                         local ok,message=session.reload()
                         if ok then
-                            local count=0
-                            for _,p in ipairs(session.report().plugins) do
-                                if p.status=="active" then count=count+1 end
-                            end
                             emit("package_reload")
-                            emit("packages_active",count)
+                            publish_health(session.report())
                         end
                         return ok,message
                     end)
@@ -256,6 +265,7 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                 menu.selected=n
                 if apply and list[n][3] then
                     local _,message=list[n][3]()
+                    publish_health(session.report())
                     menu.notice=message or "Updated"
                 elseif apply then menu.notice="Read-only status"
                 end
@@ -264,6 +274,7 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                 menu.open=value
                 menu.notice=value and not callback_integrity() and "Observation fallback: pause not verified" or ""
                 session.menu(value)
+                publish_health(session.report())
                 emit(value and "menu_open" or "menu_close")
             end
             local firstFrame,firstDraw=true,true
@@ -319,7 +330,9 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                 snapshot=now
                 if identity~=nil then run=identity elseif now.phase=="menu" then run=nil end
                 session.frame(dt)
-                local counts=session.report().observed
+                local currentReport=session.report()
+                publish_health(currentReport)
+                local counts=currentReport.observed
                 if counts.waves~=nw then nw=counts.waves;emit("wave",nw) end
                 if counts.spins~=completed then
                     completed=counts.spins

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "sbse.run-metrics",
+  "name": "Run metrics",
+  "version": "1.0.0",
+  "entrypoint": "main.lua",
+  "requires_sbse": ">=0.1.0 <1.0.0",
+  "description": "Track completed spins, started waves and active game time. Read-only; reset the panel counters without changing the game.",
+  "settings": {
+    "show_phase": {"type": "toggle", "label": "Show phase", "default": true}
+  },
+  "load_after": ["sbse.provisions"]
+}

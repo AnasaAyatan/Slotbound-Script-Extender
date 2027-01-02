@@ -105,6 +105,8 @@ def verify_proof(stage):
             and previous.get("effects_allowed") is False and previous.get("guard_sha256") == guard_digest()
             and raw["isolation_ready"] and raw["isolation_shutdown"]
             and raw["gameplay_observation_threshold_met"] and raw["loader_cleanup"] == "removed"
+            and raw["profile_activation_complete"] is not False
+            and raw["runtime_package_failures_observed"] == 0 and raw["runtime_package_blocks_observed"] == 0
             and receipt.get("save_audit", {}).get("status") == "unchanged"):
         raise ValueError("A successful effect-blocked isolated gameplay receipt is required")
 
