@@ -1,7 +1,7 @@
 name: SBSE retail preview package
 on:
   push:
-    branches: [retail-lovely-trial]
+    branches: [retail-lovely-trial, "release/v0.3.0-rc1-polish"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,8 +19,15 @@ jobs:
       - name: Install pinned Lua test dependency
         run: |
           python -m pip install --only-binary=:all: -r requirements-dev-lua.txt
-      - name: Run regression tests
+      - name: Run regression tests including desktop layout
+        env:
+          SBSE_RUN_LAYOUT_GUI: "1"
         run: python -m unittest discover -s tests -v
+      - name: Run supplemental Lua 5.1 and LuaJIT tests
+        run: |
+          python tools/run_lua_tests.py --engine lua51
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/run_lua_tests.py --engine luajit21
       - name: Parse Windows retail scripts
         shell: powershell
         run: |
@@ -41,8 +48,10 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/build_retail_player.py dist/retail
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Expand-Archive -LiteralPath dist/retail/SBSE-0.3.0-retail-preview.7-windows-x64.zip -DestinationPath extracted
-          Push-Location extracted/SBSE-0.3.0-retail-preview.7-windows-x64
+          $version = python -c "from tools.build_retail_player import VERSION; print(VERSION)"
+          $name = "SBSE-$version-windows-x64"
+          Expand-Archive -LiteralPath "dist/retail/$name.zip" -DestinationPath extracted
+          Push-Location "extracted/$name"
           python -I -B start.py --retail-self-test
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -I -B start.py --self-test

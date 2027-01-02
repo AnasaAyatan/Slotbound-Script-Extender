@@ -2,7 +2,7 @@
 
 SBSE separates the game-side Lua extender, package/profile management and
 the optional built-in cheat package. Install **Add Cheat menu** from the
-manager's In-game Lua dashboard, or request sbse.cheats from Mods. Configure
+manager's Play dashboard (In-game Lua in earlier previews), or request sbse.cheats from Mods. Configure
 its declared settings in Mod settings. Launch the selected reviewed profile.
 Open F10 and press **Tab** (or click the tab switch) to change between Mods
 and Cheats. Use Up/Down to select and Enter to apply.
@@ -11,7 +11,7 @@ Normal retail observation shows the controls but blocks every write.
 There are two distinct opt-in ways to use the bounded cheat commands:
 
 - **Direct Steam / local saves:** close the game, add/request SBSE Cheats,
-  then choose **Steam auto-load → Enable local cheats**. Approve the profile
+  then choose **Play → Enable offline cheats** (previously Steam auto-load → Enable local cheats). Approve the profile
   and actual normal save directory. SBSE creates and verifies a backup of
   recognized save_fallback files. Put Steam into Offline Mode, disconnect
   network access and launch directly through Steam. In F10 / Cheats, select

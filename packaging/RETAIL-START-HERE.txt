@@ -1,80 +1,32 @@
-SBSE RETAIL PREVIEW 7 | SLOTBOUND STEAM BUILD 27477013
+SBSE 0.3.0 RC1 | SLOTBOUND STEAM BUILD 27477013
 
-Prerequisites: Windows x64, standard Python 3.13 with Tk and the py launcher.
-No admin privileges needed. Extract the entire ZIP outside the Steam game
-folder. Verify the published ZIP hash first. The package's internal
-checksums detect accidental changes, not authenticity by themselves.
+1. Install standard Python 3.13 x64 with Tk and the Windows py launcher.
+2. Verify the published ZIP hash and extract outside the Steam game folder.
+3. Double-click Install-SBSE.cmd to verify, install and open the manager.
+   For portable use, double-click Start-SBSE.cmd instead.
+4. With Slotbound closed, choose your profile and built-in mods on Play.
+   Use Mods to install ZIPs, enable/disable packages and configure settings.
+5. On Play, select Enable / update and review/approve the snapshot.
+6. Launch Slotbound through Steam, then press F10.
 
-OPTION A: Double-click Start-SBSE.cmd from this extracted directory.
-OPTION B: Double-click Install-SBSE.cmd to copy the verified app into a new
-versioned folder under %LOCALAPPDATA%\SBSE-app\versions. Start it using the
-printed Start-SBSE.cmd path. Existing versions and %LOCALAPPDATA%\SBSE
-profiles are kept. Delete an unused app version only after its game and
-manager sessions have ended.
+OPTIONAL OFFLINE CHEATS
+Add the cheat menu on Play, choose Enable offline cheats and approve your
+normal save directory and backup. Launch in Steam Offline Mode while
+disconnected, local/unranked only. Press F10, Tab to Cheats, select Mode
+and press Enter twice. Start a run before applying commands. Cheats
+modify normal saves; SBSE cannot verify offline or cloud isolation.
+Changes may autosave. Only recognized saves are backed up.
 
-Start Steam, close Slotbound, open In-game Lua in SBSE, and create or select
-a profile. Add Field provisions, Run metrics, Quartermaster or the optional Cheat menu. In Mods,
-select a mod and open Mod settings to configure it. Launch retail profile,
-review the approved mods, and press F10 inside Slotbound. Normal mode blocks
-all SBSE gameplay effects; the normal game may still save progress.
+UPDATE / REMOVE
+With the game closed, choose Play > Disable / recover before game
+updates or removal. Do not delete unrelated loaders. After recovery,
+close the manager. Unused app versions can be deleted from
+%LOCALAPPDATA%\SBSE-app\versions. Keep %LOCALAPPDATA%\SBSE to preserve
+profiles, installed mods and backups. New installs retain prior versions.
+The portable extraction is separate from both folders.
 
-DIRECT STEAM STARTUP (optional):
-Open Steam auto-load, choose Enable / update Steam auto-load, and approve the
-reviewed profile while Slotbound is closed. Launch Slotbound directly from
-Steam, then press F10. The manager can be closed. Native mods are staged in
-%APPDATA%\Slotbound\Mods\SBSE with the pinned Lovely winmm.dll in the game
-directory. No Steam launch options are required. Lovely may show its console;
-optional Steam launch option --disable-console hides it. Remove old --vanilla
-or --mod-dir overrides if present. Update the approved snapshot here whenever
-mod selection or settings change. Disable / recover removes only owned files
-and is required before temporary or isolated launches. Existing other loaders
-or mods are refused. Normal auto-load is effect-blocked.
-
-OPTIONAL DIRECT LOCAL CHEATS:
-With the game closed, add/request SBSE Cheats in In-game Lua. Under Steam
-auto-load choose Enable local cheats instead of the ordinary enable button.
-Approve the profile and actual normal save folder (automatically suggested
-only if a unique recognized folder exists). SBSE backs up and verifies
-save_fallback.dat / save_fallback.bak when present. Launch directly through
-Steam Offline Mode, disconnected, local/unranked only. Open F10, Tab, select
-Mode and press Enter twice to confirm local/offline use. Start a run and
-apply the cheat commands in their allowed phases. Add free spins increases
-both Spins Left and free credits; Maintain free spins replenishes both.
-Core redraws are separate from ordinary reel spins. No prior isolated receipt
-is required. Effects start off every launch and reset when the run ends.
-Normal progression may autosave modified values; only recognized save files
-were backed up. SBSE cannot verify Steam online status or isolate Steam
-Cloud, achievements, leaderboards or third-party scripts. Direct mode does
-not enable earned-item effects. To revert, use Enable / update Steam
-auto-load (observation) or Disable / recover while the game is closed.
-The runtime guard checks the reviewed build/files before loading SBSE; the
-persistent Lovely DLL itself remains installed, so disable before game updates.
-If access is denied, check write permissions on the Steam game directory.
-Direct Steam startup, menu rendering, a coin increase and FREE pricing
-were observed on retail Windows. Preview 7 corrects the separate remaining
-spin allowance; its paired-counter effect has passed fixtures but has not
-yet been observed in the retail game.
-
-The first managed launch downloads the pinned Lovely archive and verifies its digest.
-The loader is temporary and removed after normal exit. If interrupted,
-select the run and use Recover loader only with Slotbound closed. It refuses
-changed loaders, missing ownership records, active launches and mismatched
-builds. Never delete an unrelated loader. Existing older trials without an
-ownership record require manual review.
-
-Isolated observation and isolated effects are experimental and require
-offline confirmation, a separate save identity and other checks; read
-docs/retail-lovely-trial.md first. There is no promise of Steam Cloud or
-arbitrary OS-write isolation. Effects are not verified in the real game. Use Tab within native F10 to
-switch to Cheats. The optional cheat package provides bounded direct
-resources, heal and minimum-maintenance controls. All are blocked in observation
-sessions and initially off in either approved local-cheat or isolated effects mode.
-
-The full package includes the pinned Lua 5.1 external companion library.
-The "-native-only" package does not bundle that library; native game Lua
-does not need it. The external companion requires its separate dependency.
-
-If Windows blocks the RemoteSigned launcher, review the download and
-verify its origin and hash before unblocking the trusted archive or scripts.
-Do not disable system execution policy. Only approve trusted Lua mods.
-This project is unofficial; no Slotbound game assets are included.
+Read docs/user-guide.md for details and recovery, and docs/cheat-menu.md
+for offline controls. The full package bundles the pinned external Lua
+worker; native-only does not need that worker for native gameplay mods.
+Both packages still require Python 3.13. Only approve trusted Lua.
+The project is unofficial and includes no Slotbound game assets.

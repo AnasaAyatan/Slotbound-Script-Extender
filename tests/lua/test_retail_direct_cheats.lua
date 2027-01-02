@@ -13,7 +13,7 @@ return function(source,path,approved)
         push=nop,pop=nop,setShader=nop,setScissor=nop,origin=nop,setFont=nop,
         setColor=nop,translate=nop,scale=nop,rectangle=nop,
         print=function(s) printed[#printed+1]=s end}}
-    love.handlers={keypressed=nop,keyreleased=nop}
+    love.handlers={keypressed=nop,keyreleased=nop,mousepressed=nop,mousereleased=nop}
     package.loaded["sbse_retail_isolation"]=nil
     phase="menu";battlefield=nil;slot=nil
     coins=100;freeSpinCredits=0;spinsLeft=0;jungsu=0;coreFreeRerollsRemaining=0
@@ -28,6 +28,25 @@ return function(source,path,approved)
     local function frames(n) for i=1,n do loop() end end
     press("f10");press("tab");loop()
     assert(table.concat(printed,"\n"):find("Local cheats off",1,true))
+    -- All seven commands fit alongside the mode and status on the first page.
+    assert(table.concat(printed,"\n"):find("Maintain free spins",1,true))
+    -- Both visible tab targets select their named page, rather than blindly toggling.
+    local function click(x,y)
+        love.handlers.mousepressed(x,y,1)
+        love.handlers.mousereleased(x,y,1)
+    end
+    click(350,150);printed={};loop()
+    assert(table.concat(printed,"\n"):find("SBSE    /    Mods",1,true))
+    click(450,150);printed={};loop()
+    assert(table.concat(printed,"\n"):find("SBSE    /    Cheats",1,true))
+    click(450,150);printed={};loop()
+    assert(table.concat(printed,"\n"):find("SBSE    /    Cheats",1,true))
+
+    press("end");press("home")
+    assert(coins==100,"navigation applied an effect")
+    press("pagedown");press("pageup");press("home")
+    assert(freeSpinCredits==0 and spinsLeft==0,"navigation applied a spin effect")
+
     -- No writes on title even after arming, and no accidental activation.
     go(4);assert(coins==100)
     go(1);press("escape")

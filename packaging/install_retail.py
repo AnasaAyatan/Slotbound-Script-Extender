@@ -8,12 +8,13 @@ import re
 import shutil
 import stat
 import struct
+import subprocess
 import sys
 import tempfile
 
 MAX_FILE = 32 * 1024 * 1024
 MAX_TOTAL = 64 * 1024 * 1024
-PACKAGE = re.compile(r"SBSE-\d+\.\d+\.\d+-retail-preview\.\d+-windows-x64(?:-native-only)?")
+PACKAGE = re.compile(r"SBSE-\d+\.\d+\.\d+-(?:retail-preview|rc)\.\d+-windows-x64(?:-native-only)?")
 PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 RESERVED = re.compile(r"(?i)(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?")
 
@@ -122,14 +123,20 @@ def install(source: Path, app: Path):
 
 
 def main():
+    if sys.argv[1:] not in ([], ["--launch"]):
+        print("Usage: install.py [--launch]")
+        return 2
     if os.name!="nt" or sys.version_info[:2]!=(3,13) or struct.calcsize("P")!=8:
         print("Install requires standard 64-bit Python 3.13 on Windows.")
         return 2
     try:
         root=Path(os.environ["LOCALAPPDATA"])/"SBSE-app"
         dest=install(Path(__file__).resolve().parent,root)
-        print(f"Installed: {dest}\nStart SBSE: {dest / 'Start-SBSE.cmd'}\n"
+        print(f"Installed: {dest}\nStart SBSE later: {dest / 'Start-SBSE.cmd'}\n"
               "Profiles and saves are not replaced. Keep previous versions until ready to remove them.")
+        if sys.argv[1:] == ["--launch"]:
+            # Launch the verified installed entrypoint, not a script from PATH.
+            subprocess.Popen([sys.executable, "-I", "-B", str(dest / "start.py")], cwd=dest)
         return 0
     except (OSError,ValueError,KeyError,RuntimeError) as exc:
         print("SBSE install refused: "+str(exc))

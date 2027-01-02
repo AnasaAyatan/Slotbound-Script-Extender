@@ -23,7 +23,7 @@ class ManagerWindow:
         self.root, self.manager, self.demo = root, manager, demo
         self.data = {}
         self.game_attached = companion_return is not None
-        root.title("SBSE | Mod Manager preview")
+        root.title("SBSE | Slotbound Mod Manager")
         root.geometry("1160x790")
         root.minsize(870, 640)
         root.configure(background=BG)
@@ -34,7 +34,7 @@ class ManagerWindow:
         header = ttk.Frame(root, padding=(16, 10))
         header.grid(row=0, column=0, sticky="ew")
         ttk.Label(header, text="SBSE", style="Brand.TLabel").pack(side="left")
-        ttk.Label(header, text=" /  Slotbound Mod Manager", style="Heading.TLabel").pack(side="left")
+        ttk.Label(header, text="  Slotbound Mod Manager", style="Heading.TLabel").pack(side="left")
         self.badge = ttk.Label(header, text="GAME RUNTIME DISABLED", style="Safety.TLabel")
         self.badge.pack(side="right")
         toolbar = ttk.Frame(root, padding=(16, 0, 16, 6))
@@ -43,9 +43,9 @@ class ManagerWindow:
         self.profile = ttk.Combobox(toolbar, state="readonly", width=18)
         self.profile.pack(side="left", padx=(8, 12))
         self.profile.bind("<<ComboboxSelected>>", self._switch)
-        ttk.Button(toolbar, text="New profile", command=self._new_profile).pack(side="left")
-        ttk.Button(toolbar, text="Copy profile", command=lambda: self._new_profile(copy=True)).pack(side="left", padx=6)
-        ttk.Button(toolbar, text="Delete profile", command=self._delete_profile).pack(side="left")
+        ttk.Button(toolbar, text="New", command=self._new_profile).pack(side="left")
+        ttk.Button(toolbar, text="Duplicate", command=lambda: self._new_profile(copy=True)).pack(side="left", padx=6)
+        ttk.Button(toolbar, text="Delete", command=self._delete_profile).pack(side="left")
         ttk.Button(toolbar, text="Refresh", command=self.refresh).pack(side="right")
 
         location = "Demo workspace" if demo else "SBSE storage"
@@ -90,8 +90,10 @@ class ManagerWindow:
         style.configure("TButton", padding=(9, 4), background=PANEL, foreground=FG, borderwidth=1)
         style.map("TButton", background=[("active", "#344c60"), ("disabled", BG)],
                   foreground=[("disabled", MUTED)])
+        style.configure("Primary.TButton", background="#22695e", foreground=FG, font=("Segoe UI", 10, "bold"))
+        style.map("Primary.TButton", background=[("active", "#2e8375"), ("disabled", PANEL)])
         style.configure("TNotebook", background=BG, borderwidth=0)
-        style.configure("TNotebook.Tab", padding=(12, 6), background=PANEL)
+        style.configure("TNotebook.Tab", padding=(10, 8), background=PANEL)
         style.map("TNotebook.Tab", background=[("selected", "#304558")],
                   foreground=[("selected", ACCENT)])
         line_height = font.Font(root=self.root, family="Segoe UI", size=10).metrics("linespace")
@@ -177,27 +179,27 @@ class ManagerWindow:
         self._buttons(page, [("Install ZIP", lambda: self._install(False)),
                              ("Update ZIP", lambda: self._install(True)),
                              ("Uninstall", self._uninstall),
-                             ("Request", lambda: self._request(True)),
-                             ("Unrequest", lambda: self._request(False))], row=0)
-        ttk.Label(page, text="Request mods for this profile. Required dependencies are included automatically.",
+                             ("Enable", lambda: self._request(True)),
+                             ("Disable", lambda: self._request(False))], row=0)
+        ttk.Label(page, text="Enable mods for this profile. Required dependencies are included automatically.",
                   style="Muted.TLabel").grid(row=1, column=0, sticky="w", pady=(0, 6))
         self.mods = self._tree(page, [("order", "Order", 70), ("name", "Mod", 250),
                                      ("version", "Version", 100), ("state", "Profile status", 150),
                                      ("id", "Package ID", 260)], row=2)
         self.mods.bind("<<TreeviewSelect>>", lambda _event: self._details())
-        self._buttons(page, [("Mod settings", self._edit_settings), ("Set raw JSON", self._set_config),
-                             ("Remove raw key", self._unset_config)], row=3)
+        self._buttons(page, [("Settings", self._edit_settings), ("Edit JSON (advanced)", self._set_config),
+                             ("Remove key", self._unset_config)], row=3)
         self.details = self._text(page, row=4)
 
     def _plan_page(self):
-        page = self._page("Compatibility & load order")
+        page = self._page("Compatibility")
         self._buttons(page, [("Scan Steam installation", self._scan),
                              ("Choose Steam manifest", self._choose_manifest)], row=0)
         ttk.Label(page, text="A matching build is not runtime authorization.", style="Muted.TLabel").grid(row=1, column=0, sticky="w", pady=(0, 6))
         self.plan_text = self._text(page, row=2, height=4, weight=1)
 
     def _recovery_page(self):
-        page = self._page("Package recovery")
+        page = self._page("Recovery")
         self._buttons(page, [("Restore selected version", self._restore),
                              ("Recover interrupted transaction", self._recover)], row=0)
         ttk.Label(page, text="Updates and removals retain previous package copies.",
@@ -207,7 +209,7 @@ class ManagerWindow:
         self.recovery_text = self._text(page, row=3)
 
     def _backup_page(self):
-        page = self._page("Save backups")
+        page = self._page("Backups")
         buttons = self._buttons(page, [("Create backup", self._backup), ("Verify snapshot", self._verify),
                              ("Export to new folder", self._export)], row=0)
         if self.game_attached:
@@ -231,7 +233,7 @@ class ManagerWindow:
         self.profile["values"] = d["profiles"]
         self.profile.set(d["active_profile"] or "")
         self._fill(self.mods, [(m["id"], (m["order"] or "—", m["name"], m["version"],
-                                        m["status"], m["id"])) for m in d["mods"]])
+                                        {"Requested": "Enabled (requested)", "Dependency": "Required dependency"}.get(m["status"], m["status"]), m["id"])) for m in d["mods"]])
         self._details()
         plan, compat = d["plan"], d["compatibility"]
         order = "\n".join(f"{n:02d}  {mid}" for n, mid in enumerate(plan["load_order"], 1)) or "(none)"
@@ -282,8 +284,17 @@ class ManagerWindow:
         if row is None:
             self._write(self.details, self.data.get("errors", {}).get("packages", "No packages selected."))
             return
-        self._write(self.details, ("Missing package. Unrequest it or reinstall its ZIP.\n" if not row["installed"] else "") +
-                    pretty({"manifest": row["manifest"], "profile_configuration": row["config"]}))
+        if not row["installed"]:
+            self._write(self.details, f"{row['id']}\nMissing package. Disable it or reinstall its ZIP.")
+            return
+        manifest = row["manifest"]
+        requires = ", ".join(f"{key} {value}" for key, value in manifest["requires"].items()) or "None"
+        self._write(self.details, f"{row['name']}  ·  v{row['version']}\n"
+                    f"{manifest['description']}\n\n"
+                    f"Author: {manifest['author']}\nPackage: {row['id']}\n"
+                    f"Dependencies: {requires}\n"
+                    f"Settings overrides: {pretty(row['config'])}\n\n"
+                    f"Technical manifest:\n{pretty(manifest)}")
 
     def _active(self):
         return self.data.get("active_profile")

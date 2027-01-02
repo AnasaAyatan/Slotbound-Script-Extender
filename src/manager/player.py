@@ -63,29 +63,27 @@ class Player(ManagerWindow):
         self.page_info.pack(side="left", padx=8)
         self.log = self._text(self.home, row=4, height=3, weight=1)
         game = self._page("In-game Lua")
+        self.native_page = game
         source_launcher = (Path(__file__).resolve().parents[2] / "tools/Test-SBSERetail.ps1").is_file()
         if source_launcher:
             from .retail_runs import RetailRuns
             self.retail = RetailRuns(self.manager.root)
             from .steam_autoload import SteamAutoload
             self.autoload = SteamAutoload(self.manager.root)
-            self.tabs.tab(self.home,text="Companion panels")
-            self.connection.configure(text="Native F10: enable Steam auto-load, or use a managed launch.")
+            self.tabs.tab(self.home,text="Companion")
+            self.tabs.tab(game, text="Advanced sessions")
+            self.connection.configure(text="Native mods: launch from Steam and press F10.")
             self.link.configure(text="Connect external F10")
-            ttk.Label(game, text="Retail game sessions", style="Heading.TLabel").grid(
+            ttk.Label(game, text="Managed & isolated sessions", style="Heading.TLabel").grid(
                 row=0, column=0, sticky="w", pady=(2, 6))
-            ttk.Label(game, text="Choose an installed profile and launch through SBSE for native F10 mods. "
-                "Effects require a verified offline disposable profile. Normal game saves can still change. Quit normally.",
+            ttk.Label(game, text="Optional troubleshooting and isolated testing. Disable Steam auto-load first. "
+                "Normal sessions block effects; isolated effects require an approved offline disposable profile.",
                 style="Muted.TLabel", wraplength=780, justify="left").grid(row=1, column=0, sticky="w", pady=(0,8))
-            self._buttons(game, [("Launch retail profile", self.launch_retail),
+            self._buttons(game, [("Managed launch", self.launch_retail),
                                  ("Isolated observation", lambda: self.launch_retail(isolate=True)),
                                  ("Isolated effects", lambda: self.launch_retail(isolate=True,effects=True)),
                                  ("Export sbse.lua", self.export_profile)], row=2)
-            self._buttons(game, [("Add Field provisions", self.add_field_kit),
-                                 ("Add Run metrics", self.add_metrics),
-                                 ("Add Quartermaster", self.add_quartermaster),
-                                 ("Add Cheat menu", self.add_cheats),
-                                 ("Refresh history", self.refresh_retail)], row=3)
+            self._buttons(game, [("Refresh history", self.refresh_retail)], row=3)
             self.retail_status = ttk.Label(game, text="No managed retail session", style="Muted.TLabel", wraplength=780)
             self.retail_status.grid(row=4, column=0, sticky="w", pady=(4,6))
             self.retail_tree = self._tree(game, [("date","Started (local)",150),("profile","Profile",125),
@@ -96,29 +94,33 @@ class Player(ManagerWindow):
                                  ("Recover loader", self.recover_retail_loader)], row=6)
             self.retail_details = self._text(game, row=7, height=5)
             self.refresh_retail()
-            auto = self._page("Steam auto-load")
-            ttk.Label(auto, text="Launch directly from Steam", style="Heading.TLabel").grid(
-                row=0, column=0, sticky="w", pady=(4,8))
-            ttk.Label(auto, text="Install the persistent loader and the current reviewed profile once. "
-                "Then launch Slotbound normally through Steam; the manager can stay closed. "
-                "To change mods or their settings, approve an updated snapshot here. "
-                "For offline local play, Enable local cheats backs up recognized saves and stages the cheat menu. "
-                "Disable before a temporary or isolated launch.",
+            auto = self._page("Play")
+            self.play_page = auto
+            ttk.Label(auto, text="Play Slotbound", style="Heading.TLabel").grid(
+                row=0, column=0, sticky="w", pady=(2, 4))
+            ttk.Label(auto, text="1. Choose your profile and mods.  2. Enable Steam loading.  3. Launch in Steam and press F10.",
                 style="Muted.TLabel", wraplength=780, justify="left").grid(row=1,column=0,sticky="w",pady=(0,10))
-            self._buttons(auto, [("Enable / update Steam auto-load",self.enable_autoload),
-                                 ("Enable local cheats",lambda: self.enable_autoload(direct=True)),
-                                 ("Disable / recover",self.disable_autoload),
-                                 ("Refresh status",self.refresh_autoload)], row=2)
-            self.auto_status = ttk.Label(auto,text="",style="Muted.TLabel",wraplength=780)
-            self.auto_status.grid(row=3,column=0,sticky="w",pady=(10,6))
-            self.auto_detail = self._text(auto,row=4,height=8)
-            ttk.Label(auto,text="Only trusted Lua packages. Local cheats can modify normal saves; "
-                "use Steam Offline Mode, disconnected, in local/unranked play only. SBSE cannot verify Steam's online status. "
-                "Do not add other Lovely mods to the default folder. Existing Steam launch options "
-                "such as --vanilla or --mod-dir can override auto-load.",
-                style="Safety.TLabel",wraplength=780,justify="left").grid(row=5,column=0,sticky="w",pady=8)
+            ttk.Label(auto, text="Built-in mods", style="Heading.TLabel").grid(row=2,column=0,sticky="w")
+            self._buttons(auto, [("Field provisions", self.add_field_kit), ("Run metrics", self.add_metrics),
+                ("Quartermaster", self.add_quartermaster), ("Add cheat menu", self.add_cheats)], row=3)
+            ttk.Label(auto, text="Steam auto-load", style="Heading.TLabel").grid(row=4,column=0,sticky="w",pady=(8,2))
+            controls = self._buttons(auto, [("Enable / update", self.enable_autoload),
+                ("Enable offline cheats", lambda: self.enable_autoload(direct=True)),
+                ("Disable / recover", self.disable_autoload), ("Refresh", self.refresh_autoload)], row=5)
+            controls.winfo_children()[0].configure(style="Primary.TButton")
+            self.auto_status = ttk.Label(auto,text="",style="Heading.TLabel",wraplength=780)
+            self.auto_status.grid(row=6,column=0,sticky="w",pady=(5,4))
+            self.auto_detail = self._text(auto,row=7,height=5)
+            ttk.Label(auto,text="Offline cheats modify normal saves. Use Steam Offline Mode, disconnected, local/unranked only. "
+                "SBSE cannot verify online status. Close Slotbound before updating or disabling the loader.",
+                style="Safety.TLabel",wraplength=780,justify="left").grid(row=8,column=0,sticky="w",pady=(6,0))
             self.refresh_autoload()
-            self.tabs.select(game)
+            # Put routine actions first; diagnostic and recovery screens stay available.
+            self.tabs.insert(0, auto)
+            self.tabs.insert(1, self.mods.master.master)
+            self.tabs.insert(2, game)
+            self.tabs.insert(3, self.home)
+            self.tabs.select(auto)
         else:
             ttk.Label(game, text="Export a game profile", style="Heading.TLabel").grid(
                 row=0, column=0, sticky="w", pady=(12, 8))
@@ -179,29 +181,40 @@ class Player(ManagerWindow):
     def add_cheats(self):
         if messagebox.askyesno("Add optional cheat menu?",
                 "This adds the SBSE Cheats mod to the active profile. In normal retail play "
-                "its controls are blocked. Use Steam auto-load / Enable local cheats for normal offline saves, "
+                "its controls are blocked. Use Play / Enable offline cheats for normal offline saves, "
                 "or an approved isolated effects session; activate explicitly in F10. Continue?",
                 parent=self.root, default="no"):
             self._action("Add Cheat menu", lambda: game_export.add_cheats(self.manager))
 
+    def refresh(self):
+        super().refresh()
+        if self.autoload and hasattr(self, "auto_status"):
+            self.refresh_autoload()
+
     def refresh_autoload(self):
         try:
             result = self.autoload.status()
+            active = self.data.get("active_profile") or "(none)"
+            selected = len(self.data.get("plan", {}).get("load_order", []))
             self.auto_status.configure(text=result["status"])
+            prefix = f"Current profile: {active}  |  Planned mods: {selected}\n"
             if "profile" in result:
                 packages = "\n".join(f"{p['id']}  {p['version']}" for p in result.get("packages", []))
                 detail = (f"Approved profile: {result['profile']}\nBuild: {result['build_id']}\n"
                           f"{result.get('latest', '')}\n\n{packages}\n\n"
                           f"Mods folder: {result['target']}\nGame: {result['game']}")
+                if active != result["profile"]:
+                    detail = "Profile differs from the approved Steam snapshot. Enable / update before playing.\n\n" + detail
                 if result.get("effects_allowed"):
                     detail += (f"\nNormal saves: {result['direct_save_dir']}\n"
                                f"Verified backup: {result['save_backup']}\n"
                                "In F10 / Cheats, select Mode and press Enter twice to confirm offline/local play.")
             else:
-                detail = "Select or add native mods under In-game Lua / Mods, then enable Steam auto-load."
-            self._write(self.auto_detail, detail)
+                detail = "Add built-in mods here or install ZIPs under Mods. Then enable Steam loading."
+            self._write(self.auto_detail, prefix + "\n" + detail)
         except (*ERRORS, tk.TclError) as exc:
-            self.auto_status.configure(text="Auto-load status unavailable: " + str(exc))
+            self.auto_status.configure(text="Auto-load status unavailable")
+            self._write(self.auto_detail, str(exc))
 
     def enable_autoload(self, direct=False):
         try:
@@ -216,7 +229,7 @@ class Player(ManagerWindow):
             save_dir = None
             if direct:
                 if "sbse.cheats" not in [p["id"] for p in report["packages"]]:
-                    raise ValueError("Add and request SBSE Cheats in In-game Lua first")
+                    raise ValueError("Add the cheat menu on Play and enable it in Mods first")
                 appdata = Path(os.environ["APPDATA"]) if os.environ.get("APPDATA") else None
                 candidates = [base / name for base in (appdata, appdata / "LOVE")
                               for name in ("Slotbound_full","Slotbound")
@@ -623,7 +636,7 @@ class Player(ManagerWindow):
     def pulse(self):
         if self.retail and time.monotonic() - self.retail_last_refresh >= 1.5:
             self.retail_last_refresh = time.monotonic()
-            if self.retail.process is not None or self.tabs.tab(self.tabs.select(),"text") == "In-game Lua":
+            if self.retail.process is not None or self.tabs.select() == str(self.native_page):
                 self.refresh_retail()
         if self.session:
             try:

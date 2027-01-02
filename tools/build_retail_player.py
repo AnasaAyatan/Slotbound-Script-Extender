@@ -15,8 +15,9 @@ EXTRA = (
     "sdk/slotbound/retail/observer.lua", "sdk/slotbound/retail/autoload_guard.lua", "sdk/slotbound/retail/lovely.toml",
     "sdk/slotbound/retail/isolation.lua", "sdk/slotbound/retail/isolation.toml",
     "docs/retail-lovely-trial.md", "docs/gameplay-scripting.md", "docs/cheat-menu.md",
+    "docs/user-guide.md",
 )
-VERSION = "0.3.0-retail-preview.7"
+VERSION = "0.3.0-rc.1"
 
 
 def build(wheel=None):

@@ -1,94 +1,42 @@
-# Slotbound Script Extender and Mod Manager
+# Slotbound Script Extender (SBSE)
 
-## In-game Lua preview 0.3.0
+Unofficial Windows modding framework and manager for Slotbound. Install Lua mods, manage profiles and launch from Steam with a native F10 menu.
 
-[Get the manager preview and starter add-on](https://github.com/AnasaAyatan/Slotbound-Script-Extender/releases/tag/v0.3.0-preview.2)
-
-Export a reviewed mod profile as a single Lua add-on. The **Field provisions**
-example earns kits at wave start and reel vouchers from completed spins.
-Use the host's native F7 menu, or the F10 menu in a cooperating LÖVE source
-build. Read the [host requirements and installation guide](docs/game-addon.md).
-
-**Steam build 27477013 can run the external Companion. In-game Lua still
-requires a startup call from the game.** The [Windows loader test](docs/game-loader.md)
-passed with the installed LuaJIT library in a separate process.
-[See the Windows test record](https://github.com/AnasaAyatan/Slotbound-Script-Extender/blob/main/docs/verification/preview-0.3.0-preview.2.md).
-The community API v1 release targets build 27012123.
-
-### Experimental retail startup trial
-
-The development source includes a Lovely-backed retail loader for build
-27477013. Live testing confirms the native F10 menu, frame and shutdown
-callbacks, loader cleanup, and the spin counter reaching three completed spins before the first battle.
-The manager can now review, stage and launch a dependency-ordered installed
-profile; the native menu exposes package toggles, mod panels and inventory.
-An experimental disposable LÖVE identity and three bounded item effects are
-implemented but **not yet validated on retail**. Effects are blocked by
-default and require a prior isolated observation receipt. See the
-[retail trial instructions](docs/retail-lovely-trial.md).
-The source-checkout manager's **In-game Lua** tab has a native launch
-workflow with local session history, automatic receipts/logs, a verified
-Lovely archive cache, and separate normal/isolated observation modes.
-The optional isolated-effects launch checks a prior successful observation
-receipt and requires explicit offline confirmation.
-Normal play does not require QA milestones. The new read-only **Run metrics**
-example can be installed alongside Field provisions. **Quartermaster** is
-a configurable item-based example using the expanded [gameplay scripting
-contract](docs/gameplay-scripting.md), including resource snapshots, change
-events, run statistics and an optional ally roster. The optional **SBSE Cheats**
-package adds a dedicated F10 Cheats page with seven bounded experimental
-controls in guarded offline effects sessions. See [cheat controls](docs/cheat-menu.md).
-Retail preview 5 adds an opt-in **Steam auto-load** tab: approve an installed
-profile once, then launch directly from Steam and press F10 without opening
-the manager. An owned persistent Lovely loader and reviewed, effect-blocked
-snapshot are installed; update or remove them explicitly in the manager.
-See [direct Steam auto-load](docs/retail-lovely-trial.md#direct-steam-auto-load-retail-preview-5).
-Retail preview 6 adds optional **Enable local cheats** to direct Steam
-auto-load. It backs up recognized normal save files and enables the bounded
-cheat controls only after in-game confirmation for offline local/unranked
-play. No prior isolated receipt is needed for this local-save mode; earned
-item effects remain isolated-only. Retail screenshots confirm coin increases
-and FREE spin pricing. Retail preview 7 fixes the separate spin allowance:
-Add free spins and Maintain free spins now update both remaining spins
-and free credits. The correction is regression-tested; retail confirmation
-of the paired-counter effect is pending.
-The published preview.2 download is unchanged. The separate retail preview
-builder creates portable/locally installable Windows artifacts with native
-launch, typed mod settings and explicit owned-loader recovery. Python 3.13
-x64 is still required. See the [retail preview distribution instructions](docs/retail-lovely-trial.md#retail-preview-distribution-and-settings).
-
-## Stable Companion 0.2.0
-
-Manage mods and run trusted Lua 5.1 panels alongside Slotbound on Windows.
-The F10 companion works with the reviewed Steam build 27477013. This version
-runs separately from the game. It does not expose gameplay events, change
-progress or execute scripts inside Slotbound.
-
-[Get the Windows player ZIP](https://github.com/AnasaAyatan/Slotbound-Script-Extender/releases/tag/companion-v0.2.0)
- · [Installation](packaging/START-HERE.txt) · [Make a mod](docs/companion-sdk.md)
+**0.3.0 Release Candidate 1 — based on the user-confirmed Retail Preview 7.** RC1 is a cleanup candidate, not yet a public stable release. Tested retail baseline: Steam build **27477013**.
 
 ## Getting started
 
-Install standard 64-bit Python 3.13 with Tk and the py launcher. Extract
-the complete player ZIP outside the Steam directory and double-click
-**Start-SBSE.cmd**. The Lua module is included in the player ZIP.
+1. Download the matching Windows ZIP from a verified release or CI artifact. Extract it outside the game folder.
+2. Install standard 64-bit Python 3.13 with Tk and the Windows launcher. Double-click **Install-SBSE.cmd** (installs and opens the manager), or **Start-SBSE.cmd** for portable use.
+3. On **Play**, add the built-in mods you want. Use **Mods** to enable, disable, install, update or configure packages.
+4. On **Play**, select **Enable / update**, approve the profile, then launch Slotbound through Steam and press **F10**.
 
-1. Choose **Add starter mods**, then **Run selected mods**. Only approve
-   code you trust. Lua runs in a separate worker under your account.
-2. Try **Next wave** in the manual tracker. To add another package use
-   **Mods → Install ZIP → Request**. Restart selected mods after edits.
-3. Start Slotbound normally through Steam. Use windowed or borderless mode
-   with at least 930 × 720 client pixels. Choose **Connect F10** and focus
-   the game within 12 seconds. F10 toggles the manager without pausing play.
-4. Leave **Show HUD** on to see the current panels. The session clock
-   counts focused game time while the manager is hidden.
+For optional offline/local cheats, add the cheat menu, choose **Enable offline cheats**, approve the normal save folder and backup, launch in Steam Offline Mode while disconnected, and explicitly activate Mode in F10 → Cheats. Cheats can affect normal saves; no online, ranked or cloud-isolation guarantee is made.
 
-Profiles, package history, settings and save snapshots live under
-`%LOCALAPPDATA%\SBSE`. The manager can export verified saves to a separate
-folder. The player ZIP excludes game files, experimental DLL trials and
-debugging tools.
+[Full user guide](docs/user-guide.md) · [Cheat controls](docs/cheat-menu.md) · [Recovery](docs/recovery.md)
 
-## Running from a source checkout
+## What SBSE includes
+
+- Persistent, reviewed Steam auto-load and a native F10 Mods/Cheats menu.
+- Local ZIP installation, profiles, dependency resolution, conflict checks and typed settings.
+- Read-only game metrics, optional bounded offline cheats and verified save backups.
+- Advanced managed/isolated sessions, recovery and an independent external Lua companion.
+
+## Downloads and compatibility
+
+The [public Releases page](https://github.com/AnasaAyatan/Slotbound-Script-Extender/releases) may still list older standalone builds. Use only the artifact appropriate for your intended version. The native-only RC ZIP needs no separate Lupa library for in-game Lua; the full ZIP bundles a pinned external companion Lua worker. Both currently require Python 3.13 x64.
+
+Disable/recover Steam auto-load before a game update or temporary launch. Unknown builds, changed loaders and unreviewed snapshots are refused; future game updates require compatibility verification. SBSE never bundles game assets.
+
+## Mod development
+
+- [Documentation index](docs/README.md)
+- [Manifest format](docs/mod-manifest.md) and [gameplay scripting API](docs/gameplay-scripting.md)
+- [Starter examples](examples/game/)
+- [Build and test instructions](docs/preview-build.md)
+- [Changelog](CHANGELOG.md)
+
+From a source checkout:
 
 ```powershell
 py -3.13 -m venv .venv
@@ -96,92 +44,4 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m src.manager.player
 ```
 
-## Developer tools
-
-The project retains the Slotbound Script Extender research code, standalone
-Lua host and LÖVE manager preview separately. The native in-game loader
-remains experimental and is excluded from the player release.
-
-Try the original synthetic demo (Windows PowerShell):
-
-```powershell
-py -3.13 -m src.manager.app --demo
-```
-
-## Developer preview builds
-
-[Build and verify the source-only preview](docs/preview-build.md). No actual game runtime is authorized; see [integration status and developer inquiry](docs/integration-status.md).
-
-Run the [read-only game integration readiness probe](docs/integration-probe.md) before selecting a game-side adapter.
-
-The [cooperative host overlay](docs/host-overlay.md) demonstrates an embeddable Mods menu in an original synthetic LÖVE host, without loading Slotbound.
-
-Use the [read-only live compatibility check](docs/live-compatibility.md) with Slotbound already running to confirm its process and expected module paths. No game runtime is enabled.
-
-The [game-attached Windows companion](docs/game-companion.md) reuses the manager over a verified running Slotbound window. The legacy companion is UI-only. The player app adds the external Lua worker.
-
-The [runtime session handoff](docs/session-plan.md) prepares an exact, fingerprinted mod set from the active profile for future adapter development. It does not execute mods or enable game integration.
-
-The [native Lua ABI diagnostic](docs/native-abi.md) opt-in loads the verified installed Lua DLL in an independent Windows process and runs SBSE's original SDK lifecycle test. It does not launch or attach to Slotbound.
-
-The [live Lua callback observation procedure](docs/live-lua-trace.md) uses an optional one-shot hardware breakpoint on a public Lua API while the verified game is idle at its main menu. No gameplay values, protected source, or game files are changed.
-
-The [persistent native manager mode](docs/native-menu-preview.md#persistent-local-package-mode-preview14) connects the original independent LÖVE UI to an explicitly chosen SBSE package/profile store. It supports reviewed drag-and-drop ZIP installation/update, retained recovery, and developer-defined per-profile toggles, sliders and choice settings, a dedicated Profiles page, read-only Steam diagnostics, and explicit-source verified save backup/export. It does not seed demos, launch Slotbound, or execute mods.
-
-The [cooperative adapter contract v1](docs/cooperative-adapter.md) integrates the existing mock SDK and native overlay through explicit host callbacks, with a built-in diagnostic plugin and a machine-readable lifecycle test receipt. It runs in the independent original LÖVE host only; no Slotbound loading route is assumed.
-
-The [actual startup file-lookup observation](docs/startup-trace.md) analyzes a user-filtered Process Monitor CSV against the reviewed before/after Steam baseline to identify candidate external Lua or mod-directory lookups without reading package contents or modifying the game. No candidate grants runtime permission.
-
-## Unified Windows diagnostics
-
-Use the [one-command PowerShell diagnostic suite](docs/diagnostic-suite.md)
-to run regression tests, compare post-update game fingerprints to reviewed
-builds, and obtain a shareable read-only integration report. The optional
-Windows startup capture downloads a verified Microsoft Process Monitor
-executable after explicit consent, launches ordinary Slotbound through Steam,
-filters the temporary trace and removes it on exit. No actual game-side loader
-or offline isolation is asserted.
-
-Preview.18 adds explicit capture failure stages and a signature-checked local
-Microsoft ZIP fallback in the [diagnostic suite](docs/diagnostic-suite.md#capture-failure-recovery).
-
-## Slotbound loading interface discovery
-
-The [targeted executable interface scan](docs/entrypoint-discovery.md) identifies
-explicit option markers and named extension export candidates on a verified
-installation. It requires no launch, administrator privileges or debugger.
-Candidate names do not establish a game-side loading contract.
-
-## Actual Lua package development
-
-[Run installed Lua entrypoints with the independent package runner](docs/package-runtime.md).
-This implements the package-to-SDK execution path with original executable ZIP
-examples, active profile settings, dependency ordering and explicit approval of
-the reviewed snapshot. The existing game-attached menu remains manager-only.
-The final game adapter still requires a verified entry point and offline session
-isolation; neither independent execution nor a Steam fingerprint match enables it.
-
-
-## Native game-side witness trial
-
-For a staged launch that exits early, use the [stock control](docs/native-trial.md#stock-control-preview24)
-to test a fresh copy with the original Lua DLL and no bridge. The launcher
-waits for the Windows observer before starting the child and reports process
-lifetime, output categories and save comparison. Ordinary play still uses Steam.
-
-[Prepare the first staged native Lua witness](docs/native-trial.md). The
-original Steam install is not changed; compilation and independent selftest
-precede an explicitly offline UI-only game trial. No normal runtime is enabled.
-
-[Observe an offline launch](docs/native-trial.md#observed-trial-preview23)
-with a fresh test copy, verified backup and an exit report. Window observations,
-first Lua resume and protected execution are reported separately.
-
-## Combined host integration boundary
-
-[Host session contract](docs/host-integration.md) joins the persistent local native
-manager and the reviewed package execution host behind one lifecycle interface.
-Manager changes unload running trusted packages before updating their plan.
-The contract is tested against the actual package store and native menu transport
-in independent Lua interpreters. It is an integration component, not a verified
-Slotbound loader. Game runtime remains disabled.
+Only approve Lua packages from authors you trust. This project is unofficial and does not guarantee compatibility with other loaders or mods.

@@ -556,8 +556,13 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                         elseif key=="tab" and not repeatKey then
                             menu.tab=menu.tab=="Mods" and "Cheats" or "Mods"
                             menu.selected=1;menu.notice="";pendingDirect=false
-                        elseif key=="up" or key=="down" then
-                            menu.selected=math.max(1,math.min(#rows(),menu.selected+(key=="up" and -1 or 1)))
+                        elseif key=="up" or key=="down" or key=="pageup" or key=="pagedown"
+                            or key=="home" or key=="end" then
+                            local count=#rows()
+                            local delta=key=="up" and -1 or key=="down" and 1
+                                or key=="pageup" and -menu.page_size() or key=="pagedown" and menu.page_size()
+                                or key=="home" and -count or count
+                            menu.move(delta,count)
                             pendingDirect=false
                         elseif (key=="return" or key=="kpenter") and not repeatKey then
                             select_row(menu.selected,true)
@@ -576,10 +581,16 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                     buttons[button]=true
                     guarded(function()
                         if button==1 then
-                            if menu.hit_tab(x,y) then
-                                menu.tab=menu.tab=="Mods" and "Cheats" or "Mods"
-                                menu.selected=1;menu.notice="";pendingDirect=false
-                            else select_row(menu.hit(x,y) or menu.selected,false) end
+                            local tab=menu.hit_tab(x,y)
+                            if tab then
+                                if tab~=menu.tab then
+                                    menu.tab=tab
+                                    menu.selected=1;menu.notice="";pendingDirect=false
+                                end
+                            else
+                                local row=menu.hit(x,y)
+                                if row then select_row(row,false) end
+                            end
                         end
                     end)
                     return

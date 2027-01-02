@@ -1,8 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0" || exit /b 1
-py -3.13 -I -B install.py
+py -3.13 -I -B install.py --launch
 set "result=%errorlevel%"
-echo.
-pause
+if not "%result%"=="0" pause
 exit /b %result%

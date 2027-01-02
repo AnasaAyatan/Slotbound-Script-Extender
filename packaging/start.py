@@ -56,8 +56,8 @@ elif sys.argv[1:] == ["--retail-self-test"]:
         window=tk.Tk()
         view=Player(window,m)
         try:
-            if not view.retail or view.tabs.tab(view.tabs.select(),"text")!="In-game Lua":
-                raise RuntimeError("Missing native dashboard")
+            if not view.retail or view.tabs.tab(view.tabs.select(),"text")!="Play":
+                raise RuntimeError("Missing Play dashboard")
             with patch("tkinter.messagebox.showerror",side_effect=RuntimeError), \
                     patch("tkinter.messagebox.askyesno",return_value=True):
                 view.add_field_kit()

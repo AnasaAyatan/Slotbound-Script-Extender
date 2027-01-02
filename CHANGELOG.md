@@ -1,10 +1,17 @@
-﻿# Changelog
+# Changelog
+
+## 0.3.0-rc.1
+
+- Play-first desktop navigation, concise mod management and human-readable package details; advanced sessions and recovery remain accessible.
+- Native F10 tabs, clearer status and action rows, all seven cheat controls on the first page, and fast keyboard navigation.
+- One-step verified versioned installation and manager launch; shorter quick start, documentation index and retained historical research.
+- Preserves Preview 7's reviewed loader, save backup and paired spin allowance/credit behavior. RC-specific live testing is still required.
 
 ## 0.3.0-retail-preview.7 (development)
 
 - Fix ordinary spin allowance: free-spin grants, reel vouchers and maintenance now update both remaining spins and free-price credits, with paired bounds and phase checks.
 - Distinguish Spins Left, Free credits and Core redraws in native F10 and expose optional remaining-spin resource snapshots. Existing packages and settings remain compatible.
-- Retail observed the earlier coin increase and free pricing; the spin allowance correction is fixture-tested and awaits in-game confirmation.
+- Retail observed the earlier coin increase and free pricing; the spin allowance correction passed fixtures; the owner subsequently reported that Preview 7 worked in-game.
 
 ## 0.3.0-retail-preview.6 (development)
 

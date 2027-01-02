@@ -109,3 +109,33 @@ class RealLayoutTests(unittest.TestCase):
                             for bar in page.grid_slaves(row=3, column=0):
                                 for button in bar.winfo_children():
                                     visible_within(button)
+
+    def test_retail_default_play_tabs_fit(self):
+        from src.manager.player import Player
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(f"No usable graphical display: {exc}")
+        self.addCleanup(root.destroy)
+        with TemporaryDirectory() as tmp:
+            manager, _ = create_demo(Path(tmp))
+            view = Player(root, manager)
+            if not view.retail:
+                self.skipTest("Retail sources unavailable")
+            self.assertEqual(view.tabs.tab(view.tabs.select(), "text"), "Play")
+            self.assertEqual([view.tabs.tab(tab, "text") for tab in view.tabs.tabs()],
+                ["Play", "Mods", "Advanced sessions", "Companion", "Compatibility", "Recovery", "Backups"])
+            for size in ("870x640", "1160x790"):
+                root.geometry(size)
+                root.update_idletasks()
+                for widget in (view.auto_status, view.auto_detail, view.status_label):
+                    self.assertTrue(widget.winfo_ismapped())
+                    self.assertGreater(widget.winfo_height(), 18)
+                    self.assertLessEqual(widget.winfo_rooty()+widget.winfo_height(),
+                        root.winfo_rooty()+root.winfo_height()+2)
+                for row in (3,5):
+                    for bar in view.play_page.grid_slaves(row=row, column=0):
+                        for button in bar.winfo_children():
+                            self.assertTrue(button.winfo_ismapped())
+                            self.assertLessEqual(button.winfo_rootx()+button.winfo_width(),
+                                root.winfo_rootx()+root.winfo_width()+2)
