@@ -24,6 +24,7 @@ class Player(ManagerWindow):
     def __init__(self, root, manager):
         self.session = self.companion = self.api = self.hud = None
         self.retail = None
+        self.autoload = None
         self.retail_rows = {}
         self.retail_last_refresh = 0
         self.page_index = 0
@@ -66,8 +67,10 @@ class Player(ManagerWindow):
         if source_launcher:
             from .retail_runs import RetailRuns
             self.retail = RetailRuns(self.manager.root)
+            from .steam_autoload import SteamAutoload
+            self.autoload = SteamAutoload(self.manager.root)
             self.tabs.tab(self.home,text="Companion panels")
-            self.connection.configure(text="Launch native F10 mods from In-game Lua; external companion is optional.")
+            self.connection.configure(text="Native F10: enable Steam auto-load, or use a managed launch.")
             self.link.configure(text="Connect external F10")
             ttk.Label(game, text="Retail game sessions", style="Heading.TLabel").grid(
                 row=0, column=0, sticky="w", pady=(2, 6))
@@ -93,6 +96,25 @@ class Player(ManagerWindow):
                                  ("Recover loader", self.recover_retail_loader)], row=6)
             self.retail_details = self._text(game, row=7, height=5)
             self.refresh_retail()
+            auto = self._page("Steam auto-load")
+            ttk.Label(auto, text="Launch directly from Steam", style="Heading.TLabel").grid(
+                row=0, column=0, sticky="w", pady=(4,8))
+            ttk.Label(auto, text="Install the persistent loader and the current reviewed profile once. "
+                "Then launch Slotbound normally through Steam; the manager can stay closed. "
+                "To change mods or their settings, approve an updated snapshot here. "
+                "Disable before a temporary or isolated launch.",
+                style="Muted.TLabel", wraplength=780, justify="left").grid(row=1,column=0,sticky="w",pady=(0,10))
+            self._buttons(auto, [("Enable / update Steam auto-load",self.enable_autoload),
+                                 ("Disable / recover",self.disable_autoload),
+                                 ("Refresh status",self.refresh_autoload)], row=2)
+            self.auto_status = ttk.Label(auto,text="",style="Muted.TLabel",wraplength=780)
+            self.auto_status.grid(row=3,column=0,sticky="w",pady=(10,6))
+            self.auto_detail = self._text(auto,row=4,height=8)
+            ttk.Label(auto,text="Only trusted Lua packages. Gameplay effects are blocked in direct Steam mode. "
+                "Do not add other Lovely mods to the default folder. Existing Steam launch options "
+                "such as --vanilla or --mod-dir can override auto-load.",
+                style="Safety.TLabel",wraplength=780,justify="left").grid(row=5,column=0,sticky="w",pady=8)
+            self.refresh_autoload()
             self.tabs.select(game)
         else:
             ttk.Label(game, text="Export a game profile", style="Heading.TLabel").grid(
@@ -159,12 +181,73 @@ class Player(ManagerWindow):
                 parent=self.root, default="no"):
             self._action("Add Cheat menu", lambda: game_export.add_cheats(self.manager))
 
+    def refresh_autoload(self):
+        try:
+            result = self.autoload.status()
+            self.auto_status.configure(text=result["status"])
+            if "profile" in result:
+                packages = "\n".join(f"{p['id']}  {p['version']}" for p in result.get("packages", []))
+                detail = (f"Approved profile: {result['profile']}\nBuild: {result['build_id']}\n"
+                          f"{result.get('latest', '')}\n\n{packages}\n\n"
+                          f"Mods folder: {result['target']}\nGame: {result['game']}")
+            else:
+                detail = "Select or add native mods under In-game Lua / Mods, then enable Steam auto-load."
+            self._write(self.auto_detail, detail)
+        except (*ERRORS, tk.TclError) as exc:
+            self.auto_status.configure(text="Auto-load status unavailable: " + str(exc))
+
+    def enable_autoload(self):
+        try:
+            if not self.autoload or os.name != "nt":
+                raise ValueError("Steam auto-load requires Windows")
+            if self.retail.running() or self.companion:
+                raise ValueError("Close managed retail sessions and disconnect external F10 first")
+            from tools.prepare_retail import review_profile
+            chosen = self.manager.compatibility.get("manifest")
+            report, _ = review_profile(self.manager.root, Path(chosen).absolute() if chosen else None)
+            mods = "\n".join(f"{p['id']}  {p['version']}  {p['content_sha256'][:12]}" for p in report["packages"])
+            if not messagebox.askyesno("Enable persistent Steam loader?",
+                    f"Approve profile: {report['profile']}\n\n{mods}\n\n"
+                    "Close Slotbound and keep it closed during setup. This installs the pinned Lovely DLL "
+                    "and a reviewed profile into Lovely's default mod folder. It will load this snapshot "
+                    "on future Steam launches, even with SBSE closed. Only trust the listed scripts. "
+                    "Effects remain blocked. Disable here to remove the exact owned DLL and snapshot.",
+                    parent=self.root,default="no"):
+                return
+            if self.session:
+                self.end_session()
+            self.message.set("Installing reviewed Steam auto-load snapshot…")
+            self.root.update_idletasks()
+            self.autoload.enable(report)
+            self.message.set("Steam auto-load installed. Launch Slotbound normally and press F10.")
+        except (*ERRORS, subprocess.SubprocessError, tk.TclError) as exc:
+            messagebox.showerror("Steam auto-load not installed",str(exc),parent=self.root)
+        finally:
+            if self.autoload:
+                self.refresh_autoload()
+
+    def disable_autoload(self):
+        if not messagebox.askyesno("Disable Steam auto-load?",
+                "Close Slotbound. Remove only SBSE's owned loader and approved snapshot? "
+                "Your installed mods, profiles, saves and other loaders are not deleted.",
+                parent=self.root,default="no"):
+            return
+        try:
+            self.autoload.disable()
+            self.message.set("Steam auto-load disabled. Temporary launches are available again.")
+        except (*ERRORS, subprocess.SubprocessError, tk.TclError) as exc:
+            messagebox.showerror("Disable / recovery needs attention",str(exc),parent=self.root)
+        finally:
+            self.refresh_autoload()
+
     def launch_retail(self, isolate=False, effects=False):
         try:
             if not self.retail or os.name != "nt":
                 raise ValueError("Retail launcher requires the Windows retail-enabled manager")
             if self.retail.running():
                 raise ValueError("A managed retail session is already running")
+            if self.autoload.status()["status"] != "Not installed":
+                raise ValueError("Disable Steam auto-load first to use a temporary or isolated launch")
             if self.companion:
                 raise ValueError("Disconnect the external F10 companion before launching the native menu")
             from tools.prepare_retail import review_profile

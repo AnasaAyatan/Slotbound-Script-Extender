@@ -280,3 +280,44 @@ If the marker is missing, the file changed, the game is running, a launcher
 owns the mutex, or the installation changed, recovery is refused. For older
 sessions without a marker, manual review is still necessary. This is not
 a general-purpose DLL cleaner. No game save or stock executable is changed.
+
+
+## Direct Steam auto-load (retail preview 5)
+
+With Slotbound closed, select the native mod profile, open the manager's
+**Steam auto-load** tab, and choose **Enable / update Steam auto-load**.
+Review the package list and approve the immutable snapshot. Then start the
+game normally through Steam and press F10; SBSE need not remain open.
+Lovely v0.10.0 derives the default Windows mod directory from the executable
+stem and roaming data directory ([upstream implementation](https://github.com/ethangreen-dev/lovely-injector/blob/v0.10.0/crates/lovely-core/src/lib.rs#L107-L147)).
+SBSE publishes its snapshot into `%APPDATA%\Slotbound\Mods\SBSE` and
+the pinned archive's verified `winmm.dll` into the reviewed game directory.
+No Steam configuration is modified. Lovely may create a console; optionally
+add `--disable-console` in Steam's launch options. Existing `--vanilla`,
+`--mod-dir` or LOVELY_MOD_DIR overrides can prevent default startup; remove
+conflicting options. Other loaders or third-party Lovely mod directories are
+refused at install; do not place unrelated packages into the default Mods
+directory after installation.
+
+Auto-load stores its ownership record and latest native callback evidence
+under the manager state directory's `steam-autoload` folder. Use **Refresh status**
+to read the last recorded startup. This is not a live process connection.
+Whenever changing installed mods, profiles or settings, explicitly run
+**Enable / update Steam auto-load** again to approve the new snapshot.
+Profile updates replace the previous owned loader/snapshot; an interrupted
+update can leave auto-load disabled and may require **Disable / recover**
+before reinstalling. No profile or save files are changed. Removal verifies
+the exact loader hash and file identity, and the snapshot contents; unrelated
+or changed files are retained. If recovery removes the loader but refuses a
+changed snapshot, the loader is disabled and the modified files remain for
+manual review. Disable auto-load before managed or isolated launches.
+
+Direct Steam startup is effect-blocked. It records no isolated effects proof.
+At each SBSE startup, the original Lua guard checks the executable location,
+Steam build and all five reviewed fingerprints using LÖVE's SHA-256 API.
+If checks fail, no SBSE package code is loaded and no callbacks are installed.
+The pinned Lovely DLL still loads before this guard and is not guaranteed
+compatible with future game/engine versions; disable auto-load before an
+update when possible. The guard reads the reviewed files at startup and can
+increase launch time. The default-path setup is tested with synthetic files;
+first real retail Windows startup remains unverified.

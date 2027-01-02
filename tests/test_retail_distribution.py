@@ -34,6 +34,8 @@ class RetailDistributionTests(unittest.TestCase):
             name,files,sums=installer.verify(extracted)
             self.assertIn("tools/Recover-SBSERetail.ps1",files)
             self.assertIn("src/manager/settings_dialog.py",files)
+            self.assertIn("src/manager/steam_autoload.py",files)
+            self.assertIn("sdk/slotbound/retail/autoload_guard.lua",files)
             self.assertNotIn("vendor/lupa/lua51.cp313-win_amd64.pyd",files)
             self.assertTrue(name.endswith("-native-only"))
             dest=installer.install(extracted,root/"app")
@@ -56,6 +58,8 @@ assert len(payload['packages'])==4
 assert b'register_cheat' in build_observer('fixture',Path(sys.argv[1])/'evidence.txt',payload['packages'])
 from src.manager.retail_runs import RetailRuns
 assert RetailRuns(m.root)
+from src.manager.steam_autoload import SteamAutoload
+assert SteamAutoload(m.root).status()["status"] == "Not installed"
 """
             result=subprocess.run([sys.executable,"-I","-B","-c",script,str(root)],cwd=dest,
                 capture_output=True,text=True,timeout=30)

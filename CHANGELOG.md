@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## 0.3.0-retail-preview.5 (development)
+
+- Added opt-in Steam auto-load, explicit approved-profile replacement and owned-loader removal/recovery. Direct Steam launches remain effect-blocked.
+- Added a startup guard for the reviewed executable location, build and fingerprints. Actual direct Steam startup remains unverified.
+
 ## 0.3.0-preview.2
 
 - Add a source-level startup module for a cooperating Slotbound build. Check

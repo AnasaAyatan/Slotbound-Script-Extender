@@ -38,6 +38,11 @@ contract](docs/gameplay-scripting.md), including resource snapshots, change
 events, run statistics and an optional ally roster. The optional **SBSE Cheats**
 package adds a dedicated F10 Cheats page with seven bounded experimental
 controls in guarded offline effects sessions. See [cheat controls](docs/cheat-menu.md).
+Retail preview 5 adds an opt-in **Steam auto-load** tab: approve an installed
+profile once, then launch directly from Steam and press F10 without opening
+the manager. An owned persistent Lovely loader and reviewed, effect-blocked
+snapshot are installed; update or remove them explicitly in the manager.
+See [direct Steam auto-load](docs/retail-lovely-trial.md#direct-steam-auto-load-retail-preview-5).
 The published preview.2 download is unchanged. The separate retail preview
 builder creates portable/locally installable Windows artifacts with native
 launch, typed mod settings and explicit owned-loader recovery. Python 3.13
