@@ -1,4 +1,4 @@
-"""Build a separate, reproducible retail-enabled Windows player preview."""
+"""Build a reproducible retail-enabled Windows player distribution."""
 from __future__ import annotations
 import argparse
 from hashlib import sha256
@@ -17,7 +17,7 @@ EXTRA = (
     "docs/retail-lovely-trial.md", "docs/gameplay-scripting.md", "docs/cheat-menu.md",
     "docs/user-guide.md",
 )
-VERSION = "0.3.0-rc.1"
+VERSION = "0.3.0"
 
 
 def build(wheel=None):

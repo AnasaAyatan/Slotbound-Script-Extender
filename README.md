@@ -2,7 +2,7 @@
 
 Unofficial Windows modding framework and manager for Slotbound. Install Lua mods, manage profiles and launch from Steam with a native F10 menu.
 
-**0.3.0 Release Candidate 1 — based on the user-confirmed Retail Preview 7.** RC1 is a cleanup candidate, not yet a public stable release. Tested retail baseline: Steam build **27477013**.
+**Version 0.3.0 — stable release for the reviewed retail baseline.** Built on Retail Preview 7 and the release candidate whose native cheat controls were confirmed working in-game by the project owner. Tested Steam build: **27477013**.
 
 ## Getting started
 
@@ -24,7 +24,7 @@ For optional offline/local cheats, add the cheat menu, choose **Enable offline c
 
 ## Downloads and compatibility
 
-The [public Releases page](https://github.com/AnasaAyatan/Slotbound-Script-Extender/releases) may still list older standalone builds. Use only the artifact appropriate for your intended version. The native-only RC ZIP needs no separate Lupa library for in-game Lua; the full ZIP bundles a pinned external companion Lua worker. Both currently require Python 3.13 x64.
+Download [SBSE v0.3.0](https://github.com/AnasaAyatan/Slotbound-Script-Extender/releases/tag/v0.3.0) for the reviewed Steam build. The native-only ZIP needs no separate Lupa library for in-game Lua; the full ZIP bundles a pinned external companion Lua worker. Both currently require Python 3.13 x64. Verify the provided SHA-256 checksum before extraction. Older previews remain separate recovery options.
 
 Disable/recover Steam auto-load before a game update or temporary launch. Unknown builds, changed loaders and unreviewed snapshots are refused; future game updates require compatibility verification. SBSE never bundles game assets.
 

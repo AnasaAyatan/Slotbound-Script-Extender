@@ -1,4 +1,4 @@
-# User guide — SBSE v0.3.0 RC1
+# User guide — SBSE v0.3.0
 
 ## Install or update
 

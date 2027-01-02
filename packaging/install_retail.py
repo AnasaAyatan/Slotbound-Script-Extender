@@ -14,7 +14,7 @@ import tempfile
 
 MAX_FILE = 32 * 1024 * 1024
 MAX_TOTAL = 64 * 1024 * 1024
-PACKAGE = re.compile(r"SBSE-\d+\.\d+\.\d+-(?:retail-preview|rc)\.\d+-windows-x64(?:-native-only)?")
+PACKAGE = re.compile(r"SBSE-\d+\.\d+\.\d+(?:-(?:retail-preview|rc)\.\d+)?-windows-x64(?:-native-only)?")
 PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 RESERVED = re.compile(r"(?i)(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?")
 

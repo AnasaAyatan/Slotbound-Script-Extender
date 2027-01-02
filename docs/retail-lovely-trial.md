@@ -1,6 +1,6 @@
 # Retail startup trial — Steam build 27477013
 
-> RC1 navigation: use **Play** for built-in mods and Steam loading, **Advanced sessions** for managed or isolated launches, and **Mods** for package settings. Historical screenshots and button names below refer to earlier retail previews. See the [current user guide](user-guide.md).
+> Current v0.3.0 navigation: use **Play** for built-in mods and Steam loading, **Advanced sessions** for managed or isolated launches, and **Mods** for package settings. Historical screenshots and button names below refer to earlier retail previews. See the [current user guide](user-guide.md).
 
 Status: experimental. The title-screen menu and shutdown callback have been
 observed on the reviewed retail Slotbound session. The launcher removed its

@@ -38,7 +38,7 @@ class RetailDistributionTests(unittest.TestCase):
             self.assertIn("sdk/slotbound/retail/autoload_guard.lua",files)
             self.assertNotIn("vendor/lupa/lua51.cp313-win_amd64.pyd",files)
             self.assertTrue(name.endswith("-native-only"))
-            self.assertIn("0.3.0-rc.1", name)
+            self.assertEqual(name, "SBSE-0.3.0-windows-x64-native-only")
             self.assertIn("docs/user-guide.md", files)
             self.assertIn("--launch", (extracted/"Install-SBSE.cmd").read_text())
             dest=installer.install(extracted,root/"app")
@@ -69,6 +69,17 @@ assert SteamAutoload(m.root).status()["status"] == "Not installed"
                 capture_output=True,text=True,timeout=30)
             self.assertEqual(result.returncode,0,result.stderr)
             self.assertEqual(installer.verify(dest)[2],sums)
+
+    def test_stable_and_legacy_package_names(self):
+        for name in ("SBSE-0.3.0-windows-x64", "SBSE-0.3.0-windows-x64-native-only",
+                     "SBSE-0.3.0-rc.1-windows-x64-native-only",
+                     "SBSE-0.3.0-retail-preview.7-windows-x64"):
+            with self.subTest(name=name):
+                self.assertIsNotNone(installer.PACKAGE.fullmatch(name))
+        for name in ("SBSE-0.3.0-beta-windows-x64", "SBSE-0.3.0-windows-arm64",
+                     "SBSE-0.3.0-windows-x64-extra"):
+            with self.subTest(name=name):
+                self.assertIsNone(installer.PACKAGE.fullmatch(name))
 
     def test_modified_or_extra_files_are_rejected_without_replacing_install(self):
         with TemporaryDirectory() as tmp:

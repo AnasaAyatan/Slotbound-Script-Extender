@@ -1,4 +1,4 @@
-SBSE 0.3.0 RC1 | SLOTBOUND STEAM BUILD 27477013
+SBSE 0.3.0 | SLOTBOUND STEAM BUILD 27477013
 
 1. Install standard Python 3.13 x64 with Tk and the Windows py launcher.
 2. Verify the published ZIP hash and extract outside the Steam game folder.

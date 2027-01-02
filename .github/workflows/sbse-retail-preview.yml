@@ -1,7 +1,7 @@
-name: SBSE retail preview package
+name: SBSE retail package verification
 on:
   push:
-    branches: [retail-lovely-trial, "release/v0.3.0-rc1-polish"]
+    branches: [retail-lovely-trial, "release/v0.3.0-rc1-polish", "release/v0.3.0"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -39,7 +39,7 @@ jobs:
               ) | Out-Null
               if ($errors.Count -ne 0) { throw ($errors | Out-String) }
           }
-      - name: Build and exercise extracted retail preview
+      - name: Build and exercise extracted retail packages
         shell: pwsh
         run: |
           python -m pip download --only-binary=:all: --no-deps -d wheel lupa==2.6
@@ -63,3 +63,40 @@ jobs:
           path: dist/retail/
           if-no-files-found: error
           retention-days: 14
+
+  publish-retail-030:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/v0.3.0' && startsWith(github.event.head_commit.message, 'Release SBSE 0.3.0')
+    needs: windows-retail-preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: sbse-retail-preview-windows
+          path: retail
+      - name: Verify and publish the stable Windows packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd retail
+          sha256sum --check SBSE-0.3.0-windows-x64.zip.sha256
+          sha256sum --check SBSE-0.3.0-windows-x64-native-only.zip.sha256
+          # Create an unpublished draft with all verified assets first.
+          # Never overwrite a tag or a prior published release.
+          if gh release view v0.3.0 >/dev/null 2>&1; then
+            echo 'Release v0.3.0 already exists; refusing replacement.' >&2
+            exit 1
+          fi
+          gh release create v0.3.0 --draft --target "$GITHUB_SHA" \
+            --title "Slotbound Script Extender v0.3.0" \
+            --notes-file ../packaging/RETAIL-RELEASE.md \
+            SBSE-0.3.0-windows-x64.zip{,.sha256} \
+            SBSE-0.3.0-windows-x64-native-only.zip{,.sha256}
+          gh release edit v0.3.0 --draft=false --latest

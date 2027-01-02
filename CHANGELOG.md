@@ -1,11 +1,18 @@
 # Changelog
 
+## 0.3.0 — stable retail release
+
+- Promote the RC1 desktop, native F10 menu, installer and offline mod workflow to the stable Windows distribution.
+- Native cheats were confirmed working in-game by the project owner after RC1; Windows verification passed.
+- Publish full and native-only versioned ZIPs with SHA-256 checksums. Existing preview installations and profiles are retained.
+- Compatibility remains limited to reviewed Steam build 27477013; local effects can modify normal saves.
+
 ## 0.3.0-rc.1
 
 - Play-first desktop navigation, concise mod management and human-readable package details; advanced sessions and recovery remain accessible.
 - Native F10 tabs, clearer status and action rows, all seven cheat controls on the first page, and fast keyboard navigation.
 - One-step verified versioned installation and manager launch; shorter quick start, documentation index and retained historical research.
-- Preserves Preview 7's reviewed loader, save backup and paired spin allowance/credit behavior. RC-specific live testing is still required.
+- Preserves Preview 7's reviewed loader, save backup and paired spin allowance/credit behavior. The project owner subsequently confirmed that RC1 cheats worked in-game.
 
 ## 0.3.0-retail-preview.7 (development)
 
