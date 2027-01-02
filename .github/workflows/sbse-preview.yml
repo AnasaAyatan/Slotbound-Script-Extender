@@ -40,6 +40,16 @@ jobs:
             (Join-Path $PWD 'tools/Invoke-SBSEPackageTest.ps1'), [ref]$tokens, [ref]$errors
           ) | Out-Null
           if ($errors.Count -ne 0) { throw ($errors | Out-String) }
+      - name: Validate retail launcher syntax
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'tools/Test-SBSERetail.ps1'), [ref]$tokens, [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -ne 0) { throw ($errors | Out-String) }
       - name: Execute the package wrapper under Windows PowerShell 5.1
         if: runner.os == 'Windows'
         shell: powershell

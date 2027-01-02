@@ -46,10 +46,14 @@ function Session.new(packages, host)
     local self = {}
     local runtime, bag, snapshot, wave, spin
     local stopped, busy = false, false
+    local observation = host.observation_only == true
+    local available = host.isolated
+    if observation then available=host.available end
+    assert(type(available)=="function", "missing session availability check")
     local counters = {waves=0, spins=0, used=0}
     local phases = {menu=true, gameover=true, victory=true}
     local function refresh()
-        assert(not stopped and host.isolated(), "modded session unavailable")
+        assert(not stopped and available(), "modded session unavailable")
         snapshot = host.state()
         assert(type(snapshot)=="table" and type(snapshot.phase)=="string", "missing game state")
         snapshot.connected, snapshot.menu = true, host.menu()
@@ -154,6 +158,7 @@ function Session.new(packages, host)
         send("host.menu_changed", {open=open})
     end
     function self.use(owner, key)
+        if observation then return false, "Retail observation: effects blocked" end
         if busy then return false, "Effect in progress" end
         local s=sync()
         if not host.effects() then return false, "Enable item effects first" end

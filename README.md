@@ -15,6 +15,15 @@ passed with the installed LuaJIT library in a separate process.
 [See the Windows test record](https://github.com/AnasaAyatan/Slotbound-Script-Extender/blob/main/docs/verification/preview-0.3.0-preview.2.md).
 The community API v1 release targets build 27012123.
 
+### Experimental retail startup trial
+
+The development source now includes a Lovely-backed, observation-only trial for
+the reviewed Steam build. It starts the bundled Field provisions package inside
+the game, exposes the F10 observation menu and records actual callback evidence.
+It is **not yet verified on a retail installation** and does not enable item
+effects or arbitrary user profiles. See the [retail trial instructions](docs/retail-lovely-trial.md).
+The published preview.2 download is unchanged.
+
 ## Stable Companion 0.2.0
 
 Manage mods and run trusted Lua 5.1 panels alongside Slotbound on Windows.

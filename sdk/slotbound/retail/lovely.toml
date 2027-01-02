@@ -1,0 +1,20 @@
+[manifest]
+version = "1.0.0"
+priority = 0
+
+[[patches]]
+[patches.module]
+name = "sbse_retail_observer"
+source = "observer.lua"
+
+[[patches]]
+[patches.pattern]
+target = '=[love "boot.lua"]'
+pattern = "result, main = xpcall(love.run, deferErrhand)"
+position = "before"
+match_indent = true
+times = 1
+payload = '''
+local sbse_ok, sbse_error = pcall(require, "sbse_retail_observer")
+if not sbse_ok then print("SBSE startup failed: "..tostring(sbse_error)) end
+'''

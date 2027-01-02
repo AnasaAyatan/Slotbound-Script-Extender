@@ -4,6 +4,9 @@
 27477013 passed the [independent loader check on Windows](https://github.com/AnasaAyatan/Slotbound-Script-Extender/blob/main/docs/verification/preview-0.3.0-preview.2.md). The game has no verified call to this loader. A successful interpreter
 test does not make F10 available inside a normal Steam session.
 
+An experimental alternative is the [Lovely retail startup trial](retail-lovely-trial.md).
+It is independent of this cooperative loader and awaits live Windows verification.
+
 ## On a Windows PC with the regular Steam game
 
 Extract the entire Windows ZIP outside Steam. Use 64-bit Python 3.13 and the
@@ -102,7 +105,7 @@ profile in the host process. Use the reviewed starter only.
 ```lua
 local loader = require("sbse_loader")
 local function startObserver(appId, buildId, isIsolated, readState, readRunId)
-    local starter = "88c383f3c1ef1e6045b424a26380841093a0b0a8c3b44971a93fadf73e3dd665"
+    local starter = "REPLACE_WITH_REVIEWED_STARTER_SHA256"
     return loader.start({
         appid = tostring(appId),
         build_id = tostring(buildId),
@@ -115,7 +118,7 @@ local function startObserver(appId, buildId, isIsolated, readState, readRunId)
 end
 ```
 
-Use this function instead of `startMods` in the test build. Close the
+Replace the placeholder with the exact SHA-256 printed by the reviewed export. Use this function instead of `startMods` in the test build. Close the
 external Companion first. Call `startObserver` once after the host has
 initialized its callbacks and check the returned UI or failure reason.
 Compare `ui.report().runtime.observed` before and after a real wave start
