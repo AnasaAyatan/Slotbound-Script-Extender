@@ -107,6 +107,7 @@ $installed = $false
 $cleanup = "unknown"
 $loaderCreated = $null
 $loaderModified = $null
+$launchFailure = $null
 try {
     try { $locked = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $locked = $true }
     if (!$locked) { throw 'Another SBSE retail trial is active.' }
@@ -131,6 +132,21 @@ try {
     $installed = $true
     $loaderCreated = [IO.File]::GetCreationTimeUtc($loader)
     $loaderModified = [IO.File]::GetLastWriteTimeUtc($loader)
+    # Persist ownership before starting Steam. If the launcher is interrupted
+    # after this point, the recovery helper may remove only this exact DLL.
+    $ownerPath = Join-Path $stage 'loader-owned.json'
+    $owner = [ordered]@{
+        token = [string]$plan.token
+        sha256 = $expectedDll
+        created_ticks = [string]$loaderCreated.Ticks
+        modified_ticks = [string]$loaderModified.Ticks
+    } | ConvertTo-Json -Compress
+    $ownerStream = [IO.File]::Open($ownerPath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+    try {
+        $ownerBytes = [Text.Encoding]::UTF8.GetBytes($owner)
+        $ownerStream.Write($ownerBytes,0,$ownerBytes.Length)
+        $ownerStream.Flush($true)
+    } finally { $ownerStream.Dispose() }
     if ($Managed) {
         Write-Host 'Starting Slotbound through Steam. Press F10 for native mods. Quit the game normally to finalize the session.'
     } else {
@@ -150,6 +166,9 @@ try {
     while (Get-Process -Id $game.Id -ErrorAction SilentlyContinue) {
         Start-Sleep -Milliseconds 750
     }
+} catch {
+    $launchFailure = $_.Exception.Message
+    Write-Warning ("Retail launch ended: " + $launchFailure)
 } finally {
     try {
         if ($installed) {
@@ -157,11 +176,14 @@ try {
             if (Get-Process -Name Slotbound -ErrorAction SilentlyContinue) {
                 Write-Warning "Close Slotbound and remove ONLY this trial DLL after verifying its SHA-256: $loader ; expected $expectedDll"
             } elseif ((Test-Path -LiteralPath $loader -PathType Leaf) -and
+                -not ((Get-Item -LiteralPath $loader -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -and
                 (Get-FileHash -LiteralPath $loader -Algorithm SHA256).Hash -eq $expectedDll -and
                 [IO.File]::GetCreationTimeUtc($loader) -eq $loaderCreated -and
                 [IO.File]::GetLastWriteTimeUtc($loader) -eq $loaderModified) {
                 Remove-Item -LiteralPath $loader
                 $cleanup = "removed"
+                # The marker is retained as a historical record; recovery
+                # additionally refuses a stage with a removed receipt.
                 Write-Host 'Temporary Lovely loader removed.'
             } else { Write-Warning 'Loader missing or changed; no file removed.' }
         }
@@ -177,4 +199,6 @@ $receiptArgs = @('-I','-B',(Join-Path $PSScriptRoot 'retail_receipt.py'),
 if ($ObserveGameplay) { $receiptArgs += '--gameplay' }
 if ($Managed) { $receiptArgs += '--managed' }
 if ($PythonExe) { & $PythonExe @receiptArgs } else { & py -3.13 @receiptArgs }
-exit $LASTEXITCODE
+$receiptCode = $LASTEXITCODE
+if ($launchFailure) { exit 2 }
+exit $receiptCode

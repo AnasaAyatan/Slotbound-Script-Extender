@@ -271,6 +271,35 @@ class ProfileStore:
             if not settings:
                 del profile["config"][mid]
 
+    def replace_declared_config(self, mid: str, keys: list[str], overrides: dict,
+                                expected: dict, name: str) -> None:
+        """Commit one edit of declared keys, preserving undeclared configuration.
+
+        Compare the declared subset inside the writer lock; a stale editor
+        cannot overwrite a concurrent edit to the same settings.
+        """
+        mid = mod_id(mid)
+        keys = {_config_key(key) for key in keys}
+        if not isinstance(overrides, dict) or not isinstance(expected, dict):
+            raise ProfileError("Settings must be objects")
+        if set(overrides) - keys or set(expected) - keys:
+            raise ProfileError("Unexpected declared setting")
+        _json_value(overrides)
+        _json_value(expected)
+        with self._writer() as state:
+            _, profile = self._get(state, name)
+            current = profile["config"].get(mid, {})
+            subset = {k: current[k] for k in keys if k in current}
+            # JSON equality distinguishes true from 1 and 1 from 1.0.
+            if json.dumps(subset, sort_keys=True) != json.dumps(expected, sort_keys=True):
+                raise ProfileError("Settings changed since opening the editor; reopen it")
+            result = {k: v for k, v in current.items() if k not in keys}
+            result.update(deepcopy(overrides))
+            if result:
+                profile["config"][mid] = result
+            else:
+                profile["config"].pop(mid, None)
+
     def reset_config_keys(self, mid: str, keys: list[str], name: str | None = None) -> None:
         """Atomically remove only declared overrides; preserve unrelated legacy keys."""
         mid = mod_id(mid)

@@ -5,6 +5,7 @@ import sys
 import os
 import json
 import time
+import subprocess
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -29,7 +30,7 @@ class Player(ManagerWindow):
         self.last_cards = None
         self.last_labels = []
         super().__init__(root, manager)
-        root.title("SBSE Companion  |  Slotbound Mod Manager")
+        root.title("SBSE  |  Slotbound Mod Manager")
         self.badge.configure(text="DESKTOP  /  LUA OFF")
         self.location_label.grid_remove()
         row = ttk.Frame(root, padding=(16, 0, 16, 6))
@@ -87,7 +88,8 @@ class Player(ManagerWindow):
                 ("mode","Mode",105),("status","Session",200),("spins","Spins",65),("waves","Waves",65)], row=5, height=4)
             self.retail_tree.bind("<<TreeviewSelect>>", lambda event: self.show_retail())
             self._buttons(game, [("Copy receipt", self.copy_retail_receipt),
-                                 ("Open session folder", self.open_retail_folder)], row=6)
+                                 ("Open session folder", self.open_retail_folder),
+                                 ("Recover loader", self.recover_retail_loader)], row=6)
             self.retail_details = self._text(game, row=7, height=5)
             self.refresh_retail()
             self.tabs.select(game)
@@ -126,6 +128,11 @@ class Player(ManagerWindow):
                              ("  /  LUA ON" if self.session else "  /  LUA OFF"),
                              foreground=ACCENT if self.session else MUTED)
 
+    def settings_saved(self):
+        if self.session:
+            self.end_session()
+        super().settings_saved()
+
     def _action(self, label, fn):
         if self.session:
             self.end_session()
@@ -146,13 +153,16 @@ class Player(ManagerWindow):
     def launch_retail(self, isolate=False, effects=False):
         try:
             if not self.retail or os.name != "nt":
-                raise ValueError("Retail launcher requires a Windows source checkout")
+                raise ValueError("Retail launcher requires the Windows retail-enabled manager")
             if self.retail.running():
                 raise ValueError("A managed retail session is already running")
             if self.companion:
                 raise ValueError("Disconnect the external F10 companion before launching the native menu")
             from tools.prepare_retail import review_profile
-            report, _ = review_profile(self.manager.root)
+            # The explicit manifest chosen in Compatibility & load order is
+            # respected; otherwise discover the unique reviewed installation.
+            chosen = self.manager.compatibility.get("manifest")
+            report, _ = review_profile(self.manager.root, Path(chosen) if chosen else None)
             mods = "\n".join(f"{p['id']}  {p['version']}  {p['content_sha256'][:12]}"
                              for p in report["packages"])
             save_dir = lovely_zip = proof_id = None
@@ -280,6 +290,27 @@ class Player(ManagerWindow):
                 os.startfile(str(self.retail.path(selected["run_id"])))
             except ERRORS as exc:
                 self.message.set(str(exc))
+
+    def recover_retail_loader(self):
+        row = self.selected_retail()
+        if not row:
+            self.message.set("Select an interrupted session with an ownership record.")
+            return
+        if not messagebox.askyesno("Recover interrupted launch?",
+                "Close Slotbound first. SBSE will verify the selected session, game build, "
+                "loader hash and timestamps under the launch mutex. Only the matching temporary "
+                "loader can be removed; other files and saves remain untouched. Continue?",
+                parent=self.root, default="no"):
+            return
+        try:
+            self.message.set("Checking owned loader…")
+            self.root.update_idletasks()
+            self.retail.recover_loader(row["run_id"], confirmed=True)
+            self.message.set("Interrupted session's temporary loader removed. Original receipt retained.")
+            self.refresh_retail()
+        except (*ERRORS, subprocess.SubprocessError) as exc:
+            self.message.set("Loader recovery refused / unconfirmed")
+            messagebox.showerror("Loader recovery", str(exc), parent=self.root)
 
     def export_profile(self):
         try:

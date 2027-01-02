@@ -136,6 +136,36 @@ class ManagedRetailTests(unittest.TestCase):
             self.runs.path("../outside")
         self.assertFalse(self.runs.cache.exists())
 
+    def test_recovery_only_submits_matching_owned_session(self):
+        run_id="d"*32
+        stage=self.runs.path(run_id)/"stage"; stage.mkdir(parents=True)
+        record={"run_id":run_id,"profile":"default","build_id":"27477013","approval_sha256":"a"*64}
+        (stage.parent/"launch.json").write_text(json.dumps(record))
+        plan={"token":"b"*32,"profile_name":"default","build_id":"27477013","approval_sha256":"a"*64}
+        (stage/"prepared.json").write_text(json.dumps(plan))
+        (stage/"loader-owned.json").write_text(json.dumps({"token":"c"*32}))
+        result=MagicMock(returncode=0,stdout='{"status":"owned_loader_removed"}')
+        with patch.object(retail_runs,"is_windows",return_value=True), \
+             patch.object(retail_runs.subprocess,"run",return_value=result) as run:
+            with self.assertRaisesRegex(ValueError,"Confirm"):
+                self.runs.recover_loader(run_id)
+            with self.assertRaisesRegex(ValueError,"match"):
+                self.runs.recover_loader(run_id,confirmed=True)
+            (stage/"loader-owned.json").write_text(json.dumps({"token":"b"*32}))
+            (stage/"receipt.json").write_text(json.dumps({"loader_cleanup":"removed"}))
+            with self.assertRaisesRegex(ValueError,"already removed"):
+                self.runs.recover_loader(run_id,confirmed=True)
+            (stage/"receipt.json").unlink()
+            self.assertFalse(run.called)
+            self.assertEqual(self.runs.recover_loader(run_id,confirmed=True)["status"],"owned_loader_removed")
+            argv=run.call_args.args[0]
+            self.assertIn("-RemoveOwnedLoader",argv)
+            self.assertEqual(argv[argv.index("-StageDirectory")+1],str(stage))
+            (stage/"loader-recovered.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError,"consumed"):
+                self.runs.recover_loader(run_id,confirmed=True)
+            self.assertEqual(run.call_count,1)
+
     def test_archive_cache_reuse_with_verified_bytes(self):
         import hashlib
         raw=b"synthetic archive"

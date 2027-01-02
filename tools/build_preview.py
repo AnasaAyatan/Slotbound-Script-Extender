@@ -34,7 +34,7 @@ FILES = (
     "src/compatibility/diagnostics.py", "src/compatibility/startup_capture.py",
     "src/core/__init__.py", "src/core/plugin_manifest.py", "src/core/resolve_mods.py",
     "src/core/profiles.py", "src/core/packages.py", "src/core/recovery.py", "src/core/save_backup.py",
-    "src/manager/__init__.py", "src/manager/controller.py", "src/manager/app.py",
+    "src/manager/__init__.py", "src/manager/controller.py", "src/manager/app.py", "src/manager/settings_dialog.py",
     "src/manager/native_preview.py", "src/manager/companion.py", "src/manager/window_follow.py", "src/manager/win_window.py", "src/runtime/mock_plan.py", "src/runtime/session_plan.py", "src/runtime/abi_probe.py", "src/runtime/sbse_runtime.lua", "src/runtime/cooperative_adapter.lua", "src/runtime/adapter_receipt.py",
     "src/runtime/host_session.lua", "src/runtime/package_host.lua", "src/runtime/package_runner.py", "src/runtime/package_worker.py",
     "src/ui/menu_model.lua", "src/ui/love_menu.lua", "src/ui/host_overlay.lua",

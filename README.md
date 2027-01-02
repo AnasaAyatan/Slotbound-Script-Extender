@@ -36,7 +36,10 @@ example can be installed alongside Field provisions. **Quartermaster** is
 a configurable item-based example using the expanded [gameplay scripting
 contract](docs/gameplay-scripting.md), including resource snapshots, change
 events, run statistics and an optional ally roster.
-The published preview.2 download is unchanged.
+The published preview.2 download is unchanged. The separate retail preview
+builder creates portable/locally installable Windows artifacts with native
+launch, typed mod settings and explicit owned-loader recovery. Python 3.13
+x64 is still required. See the [retail preview distribution instructions](docs/retail-lovely-trial.md#retail-preview-distribution-and-settings).
 
 ## Stable Companion 0.2.0
 

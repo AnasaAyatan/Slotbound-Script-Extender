@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NAME = "SBSE-0.3.0-preview.2-windows-x64"
 WHEEL_SHA = "b1335a5835b0a25ebdbc75cf0bda195e54d133e4d994877ef025e218c2e59db9"
 MODULES = {
-    "manager": ("__init__", "player", "app", "controller", "companion", "window_follow", "win_window"),
+    "manager": ("__init__", "player", "app", "controller", "settings_dialog", "companion", "window_follow", "win_window"),
     "compatibility": ("check", "live", "probe", "pe_metadata"),
     "runtime": ("abi_probe", "game_loader_test", "game_export", "panels", "panel_worker", "session_plan", "package_runner"),
     "core": ("__init__", "packages", "profiles", "plugin_manifest", "recovery", "save_backup", "resolve_mods"),
@@ -37,19 +37,22 @@ def archive(items):
     return stream.getvalue()
 
 
-def build(wheel):
-    raw = wheel.read_bytes()
-    if sha256(raw).hexdigest() != WHEEL_SHA:
+def player_items(wheel):
+    # A missing wheel is permitted only for the separate native-only retail
+    # artifact. The stable companion entrypoint below still requires a wheel.
+    raw = wheel.read_bytes() if wheel is not None else None
+    if raw is not None and sha256(raw).hexdigest() != WHEEL_SHA:
         raise ValueError("Expected official lupa 2.6 CPython 3.13 Windows x64 wheel")
     items = {name: source(name) for name in SOURCES}
     for package, names in MODULES.items():
         for module in names:
             path = f"src/{package}/{module}.py"
             items[path] = source(path)
-    with ZipFile(io.BytesIO(raw)) as package:
-        for file in ("__init__.py", "version.py", "lua51.cp313-win_amd64.pyd"):
-            items["vendor/lupa/" + file] = package.read("lupa/" + file)
-        items["vendor/Lupa-Lua-LICENSE.txt"] = package.read("lupa-2.6.dist-info/licenses/LICENSE.txt")
+    if raw is not None:
+        with ZipFile(io.BytesIO(raw)) as package:
+            for file in ("__init__.py", "version.py", "lua51.cp313-win_amd64.pyd"):
+                items["vendor/lupa/" + file] = package.read("lupa/" + file)
+            items["vendor/Lupa-Lua-LICENSE.txt"] = package.read("lupa-2.6.dist-info/licenses/LICENSE.txt")
     for mid in STARTERS:
         files = {mid+"/"+file: source("examples/companion/"+mid+"/"+file)
                  for file in ("mod.json", "main.lua")}
@@ -62,8 +65,18 @@ def build(wheel):
     items["Start-SBSE.cmd"] = source("packaging/Start-SBSE.cmd").replace(b"\n", b"\r\n")
     items["start.py"] = source("packaging/start.py")
     items["START-HERE.txt"] = source("packaging/START-HERE.txt")
-    items["SHA256SUMS.txt"] = "".join(f"{sha256(v).hexdigest()}  {k}\n"
-                                     for k, v in sorted(items.items())).encode()
+    return items
+
+
+def checksums(items):
+    return "".join(f"{sha256(v).hexdigest()}  {k}\n" for k, v in sorted(items.items())).encode()
+
+
+def build(wheel):
+    if wheel is None:
+        raise ValueError("Stable companion archive requires a pinned Lua wheel")
+    items = player_items(wheel)
+    items["SHA256SUMS.txt"] = checksums(items)
     return archive({NAME+"/"+k: v for k, v in items.items()})
 
 

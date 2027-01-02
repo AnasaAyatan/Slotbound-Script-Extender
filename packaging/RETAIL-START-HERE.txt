@@ -1,0 +1,40 @@
+SBSE RETAIL PREVIEW 3 | SLOTBOUND STEAM BUILD 27477013
+
+Prerequisites: Windows x64, standard Python 3.13 with Tk and the py launcher.
+No admin privileges needed. Extract the entire ZIP outside the Steam game
+folder. Verify the published ZIP hash first. The package's internal
+checksums detect accidental changes, not authenticity by themselves.
+
+OPTION A: Double-click Start-SBSE.cmd from this extracted directory.
+OPTION B: Double-click Install-SBSE.cmd to copy the verified app into a new
+versioned folder under %LOCALAPPDATA%\SBSE-app\versions. Start it using the
+printed Start-SBSE.cmd path. Existing versions and %LOCALAPPDATA%\SBSE
+profiles are kept. Delete an unused app version only after its game and
+manager sessions have ended.
+
+Start Steam, close Slotbound, open In-game Lua in SBSE, and create or select
+a profile. Add Field provisions, Run metrics or Quartermaster. In Mods,
+select a mod and open Mod settings to configure it. Launch retail profile,
+review the approved mods, and press F10 inside Slotbound. Normal mode blocks
+all SBSE gameplay effects; the normal game may still save progress.
+
+First launch downloads the pinned Lovely archive and verifies its digest.
+The loader is temporary and removed after normal exit. If interrupted,
+select the run and use Recover loader only with Slotbound closed. It refuses
+changed loaders, missing ownership records, active launches and mismatched
+builds. Never delete an unrelated loader. Existing older trials without an
+ownership record require manual review.
+
+Isolated observation and isolated effects are experimental and require
+offline confirmation, a separate save identity and other checks; read
+docs/retail-lovely-trial.md first. There is no promise of Steam Cloud or
+arbitrary OS-write isolation. Effects are not verified in the real game.
+
+The full package includes the pinned Lua 5.1 external companion library.
+The "-native-only" package does not bundle that library; native game Lua
+does not need it. The external companion requires its separate dependency.
+
+If Windows blocks the RemoteSigned launcher, review the download and
+verify its origin and hash before unblocking the trusted archive or scripts.
+Do not disable system execution policy. Only approve trusted Lua mods.
+This project is unofficial; no Slotbound game assets are included.

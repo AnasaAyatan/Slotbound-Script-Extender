@@ -232,6 +232,40 @@ class RetailRuns:
                     waves=receipt.get("observed_wave_starts") if receipt else None,
                     receipt=receipt, exit_code=exit_code)
 
+    def recover_loader(self, run_id: str, *, confirmed: bool = False) -> dict:
+        """Explicit recovery, under the same installation mutex as launch."""
+        if not is_windows() or confirmed is not True:
+            raise ValueError("Confirm Slotbound is closed before recovering an owned loader")
+        if self.running():
+            raise ValueError("A managed retail launch is still running")
+        folder = self.path(run_id)
+        record = read_json(folder / "launch.json", 65536)
+        if record.get("run_id") != run_id:
+            raise ValueError("Recovery history mismatch")
+        stage = checked(folder / "stage")
+        plan = read_json(stage / "prepared.json", 65536)
+        owner = read_json(stage / "loader-owned.json", 65536)
+        if (plan.get("token") != owner.get("token")
+                or plan.get("approval_sha256") != record.get("approval_sha256")
+                or plan.get("profile_name") != record.get("profile")
+                or plan.get("build_id") != record.get("build_id")):
+            raise ValueError("Recovery record does not match the managed session")
+        if (stage / "receipt.json").is_file() and read_json(stage / "receipt.json").get("loader_cleanup") == "removed":
+            raise ValueError("This session already removed its loader")
+        if (stage / "loader-recovered.json").exists():
+            raise ValueError("This recovery record was already consumed")
+        result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive",
+            "-ExecutionPolicy", "RemoteSigned", "-File", str(ROOT / "tools/Recover-SBSERetail.ps1"),
+            "-StageDirectory", str(stage), "-PythonExe", sys.executable, "-RemoveOwnedLoader"],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace",
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=120)
+        if result.returncode != 0:
+            raise ValueError((result.stderr or result.stdout or "Loader recovery refused")[-4000:])
+        data = json.loads(result.stdout)
+        if not isinstance(data,dict) or data.get("status") != "owned_loader_removed":
+            raise ValueError("Recovery result unconfirmed; inspect the session folder")
+        return data
+
     def log_tail(self, run_id: str, maximum: int = 16384) -> str:
         path = checked(self.path(run_id) / "launcher.log")
         if not path.is_file():

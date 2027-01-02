@@ -151,6 +151,19 @@ class Manager:
         validate_setting(spec, value)
         self.profiles.set_config(mid, key, value, profile)
 
+    def save_settings(self, mid: str, profile: str, *, version: str, schema: dict,
+                      expected: dict, overrides: dict) -> None:
+        """Validate an entire settings form before one atomic profile write."""
+        manifest = self.packages.inventory().get(mid)
+        if (manifest is None or manifest.version_text != version
+                or manifest.settings != schema or not manifest.settings):
+            raise ValueError("Package or setting schema changed; reopen the editor")
+        if not isinstance(overrides, dict) or set(overrides) - set(schema):
+            raise ValueError("Unexpected setting in form")
+        for key, value in overrides.items():
+            validate_setting(manifest.settings[key], value)
+        self.profiles.replace_declared_config(mid, list(schema), overrides, expected, profile)
+
     def reset_declared(self, mid: str, key: str | None, profile: str) -> None:
         manifest = self.packages.inventory().get(mid)
         if manifest is None or not manifest.settings or (key is not None and key not in manifest.settings):

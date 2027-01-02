@@ -151,6 +151,47 @@ class ManagerTests(unittest.TestCase):
         self.manager.unset_config("example.hello", "level", "default")
         self.assertNotIn("level", self.rows()["example.hello"]["config"])
 
+    def test_settings_batch_is_atomic_and_preserves_undeclared_keys(self):
+        schema={
+            "count":{"type":"slider","label":"Count","default":10,"min":0,"max":20,"step":5},
+            "enabled":{"type":"toggle","label":"Enabled","default":True},
+            "mode":{"type":"choice","label":"Mode","default":"A","options":["A","B"]}}
+        self.manager.install(self.archive("form.mod",settings=schema))
+        self.manager.set_config("form.mod","legacy",'"preserve"',"default")
+        self.manager.create_profile("other",copy_from="default")
+        self.manager.select_profile("other")
+        def save(expected, overrides, version="1.0.0", spec=schema):
+            return self.manager.save_settings("form.mod","default",version=version,
+                schema=spec,expected=expected,overrides=overrides)
+        save({},{"count":15,"enabled":False,"mode":"B"})
+        config=lambda: self.manager.profiles.snapshot()["profiles"]["default"]["config"]["form.mod"]
+        self.assertEqual(config(),{"legacy":"preserve","count":15,"enabled":False,"mode":"B"})
+        expected={"count":15,"enabled":False,"mode":"B"}
+        with self.assertRaises(ValueError):
+            save(expected,{"count":11,"enabled":True})
+        self.assertEqual(config(),dict(expected,legacy="preserve"))
+        with self.assertRaisesRegex(ValueError,"changed"):
+            save({},{"count":20})
+        with self.assertRaisesRegex(ValueError,"schema changed"):
+            save(expected,{},version="0.9.0")
+        self.manager.set_config("form.mod","legacy",'"peer update"',"default")
+        save(expected,{})
+        self.assertEqual(config(),{"legacy":"peer update"})
+        self.assertEqual(self.manager.profiles.snapshot()["profiles"]["other"]["config"]["form.mod"],{"legacy":"preserve"})
+
+    def test_settings_batch_repairs_invalid_override_and_distinguishes_bool_int(self):
+        schema={"enabled":{"type":"toggle","label":"Enabled","default":True}}
+        self.manager.install(self.archive("form.mod",settings=schema))
+        self.manager.profiles.set_config("form.mod","enabled",1,"default")
+        row=self.rows()["form.mod"]
+        self.assertEqual(row["settings"][0]["state"],"invalid")
+        with self.assertRaisesRegex(ValueError,"changed"):
+            self.manager.save_settings("form.mod","default",version="1.0.0",schema=schema,
+                expected={"enabled":True},overrides={})
+        self.manager.save_settings("form.mod","default",version="1.0.0",schema=schema,
+                expected={"enabled":1},overrides={})
+        self.assertEqual(self.rows()["form.mod"]["settings"][0]["state"],"default")
+
     def test_conflict_blocks_order(self):
         self.manager.install(self.archive("first.mod", conflicts={"second.mod": ">=1.0.0"}))
         self.manager.install(self.archive("second.mod"))

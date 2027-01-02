@@ -229,3 +229,54 @@ The manager dashboard and the examples are source-branch features until a
 later validated release. Actual event semantics, isolated identity and
 effect application still require retail validation; successful fixtures are
 not evidence of a real game's behavior.
+
+## Retail preview distribution and settings
+
+The development manager has a **Mod settings** dialog under Mods. It uses
+manifest-declared toggles, stepped numeric inputs and choice lists. Each
+setting can use the package default. Save commits the entire validated form
+to the named profile in one atomic operation; cancel changes nothing. Changes
+to the same declared settings from another writer or an incompatible package
+version/schema invalidate an open form. Undeclared JSON keys are preserved.
+The game receives a new approved snapshot on the next launch, not a silent
+hot reload of scripts or runtime settings.
+
+Build the retail-enabled portable package separately from the released
+companion:
+
+```powershell
+py -3.13 -B .\tools\build_retail_player.py .\dist\retail
+```
+
+The native-only ZIP includes the desktop manager, game-side Lua, three
+starter packages, the verified-loader launcher and recovery tools. The
+external companion does not bundle its separate Lua worker dependency in
+this variant. Pass `--wheel path\to\lupa-2.6-cp313-cp313-win_amd64.whl`
+to include the pinned external Lua 5.1 library. The separate Windows
+workflow builds both variants and exercises the extracted manager with
+fixtures, not Steam. They are preview artifacts, not production releases.
+
+Extract outside Steam, use Start-SBSE.cmd directly or Install-SBSE.cmd to
+install into a new versioned folder under %LOCALAPPDATA%\SBSE-app\versions.
+The installer checks the complete per-file checksum list, refuses linked
+paths, and never overwrites a different installed version. It does not
+install Lovely into the game; this remains the job of the reviewed temporary
+launcher. Existing %LOCALAPPDATA%\SBSE profiles and backups are untouched.
+Standard Windows x64 Python 3.13 with Tk remains a prerequisite.
+
+## Interrupted loader recovery
+
+New launches persist a fixed ownership record (session token, pinned digest,
+creation and modification timestamps) after copying the loader and before
+starting Steam. A caught launch failure now attempts ordinary cleanup and
+emits a receipt when possible. If the launcher was interrupted, select that
+session and click **Recover loader** with Slotbound closed. The separate
+PowerShell recovery helper acquires the same installation mutex, verifies the
+recorded stock build and loader metadata, and removes only the exact owned
+DLL. A recovery record is consumed before removal to prevent automatic
+retry after ambiguous failures; the old receipt is retained unchanged.
+
+If the marker is missing, the file changed, the game is running, a launcher
+owns the mutex, or the installation changed, recovery is refused. For older
+sessions without a marker, manual review is still necessary. This is not
+a general-purpose DLL cleaner. No game save or stock executable is changed.

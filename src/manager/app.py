@@ -185,7 +185,8 @@ class ManagerWindow:
                                      ("version", "Version", 100), ("state", "Profile status", 150),
                                      ("id", "Package ID", 260)], row=2)
         self.mods.bind("<<TreeviewSelect>>", lambda _event: self._details())
-        self._buttons(page, [("Set config value", self._set_config), ("Remove config value", self._unset_config)], row=3)
+        self._buttons(page, [("Mod settings", self._edit_settings), ("Set raw JSON", self._set_config),
+                             ("Remove raw key", self._unset_config)], row=3)
         self.details = self._text(page, row=4)
 
     def _plan_page(self):
@@ -323,6 +324,27 @@ class ManagerWindow:
         if row and active:
             self._action("Request package" if enabled else "Unrequest package",
                          lambda: self.manager.request(row["id"], enabled, active))
+
+    def _edit_settings(self):
+        row, active = self._row(), self._active()
+        if not row or not row["installed"] or not active:
+            return
+        if not row["settings"]:
+            messagebox.showinfo("Mod settings", "This mod declares no settings. Raw JSON remains available.", parent=self.root)
+            return
+        from .settings_dialog import SettingsDialog
+        dialog = SettingsDialog(self.root, row, active,
+            lambda overrides, expected: self.manager.save_settings(row["id"], active,
+                version=row["version"], schema=row["manifest"]["settings"],
+                expected=expected, overrides=overrides),
+            background=BG)
+        self.root.wait_window(dialog.window)
+        if dialog.saved:
+            self.settings_saved()
+
+    def settings_saved(self):
+        self.refresh()
+        self.message.set("Settings saved · Applies on next launch")
 
     def _set_config(self):
         row, active = self._row(), self._active()
