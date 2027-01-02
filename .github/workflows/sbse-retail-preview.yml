@@ -1,0 +1,55 @@
+name: SBSE retail preview package
+on:
+  push:
+    branches: [retail-lovely-trial]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-retail-preview:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned Lua test dependency
+        run: python -m pip install --only-binary=:all: -r requirements-dev-lua.txt
+      - name: Run regression tests
+        run: python -m unittest discover -s tests -v
+      - name: Parse Windows retail scripts
+        shell: powershell
+        run: |
+          foreach ($name in @('Test-SBSERetail.ps1','Recover-SBSERetail.ps1')) {
+              $tokens = $null
+              $errors = $null
+              [System.Management.Automation.Language.Parser]::ParseFile(
+                  (Join-Path $PWD "tools/$name"), [ref]$tokens, [ref]$errors
+              ) | Out-Null
+              if ($errors.Count -ne 0) { throw ($errors | Out-String) }
+          }
+      - name: Build and exercise extracted retail preview
+        shell: pwsh
+        run: |
+          python -m pip download --only-binary=:all: --no-deps -d wheel lupa==2.6
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/build_retail_player.py dist/retail --wheel wheel/lupa-2.6-cp313-cp313-win_amd64.whl
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/build_retail_player.py dist/retail
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Expand-Archive -LiteralPath dist/retail/SBSE-0.3.0-retail-preview.3-windows-x64.zip -DestinationPath extracted
+          Push-Location extracted/SBSE-0.3.0-retail-preview.3-windows-x64
+          python -I -B start.py --retail-self-test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -I -B start.py --self-test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: sbse-retail-preview-windows
+          path: dist/retail/
+          if-no-files-found: error
+          retention-days: 14
