@@ -16,6 +16,7 @@ local EVENTS = {
     ["resources.changed"] = true,
     ["allies.changed"] = true,
     ["item.used"] = true,
+    ["cheat.used"] = true,
     ["host.frame"] = true,
     ["panel.action"] = true,
     ["host.menu_changed"] = true,
@@ -172,6 +173,12 @@ function Runtime.new(options)
             api.register_item = function(key, label, maximum, effect)
                 check(plugin.status == "loading", "define items in on_load")
                 inventory.register(plugin.id, key, label, maximum, effect)
+            end
+            if plugin.id=="sbse.cheats" and inventory.register_cheat then
+                api.register_cheat = function(key,label,kind,amount)
+                    check(plugin.status=="loading","define cheat controls in on_load")
+                    inventory.register_cheat(plugin.id,key,label,kind,amount)
+                end
             end
             api.item_count = function(key)
                 available()

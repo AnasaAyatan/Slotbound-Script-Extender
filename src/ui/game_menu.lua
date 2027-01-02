@@ -57,9 +57,15 @@ function Menu.new(g, profile, shortcut)
         g.translate(x,y)
         g.scale(scale,scale)
         box(0,0,width,height,{.055,.085,.13,.99})
-        label(title,"SBSE    /    Mods",22,18,325,mint)
+        label(title,"SBSE    /    "..(self.tab or "Mods"),22,18,325,mint)
         label(regular,"Profile   "..profile,368,25,258,white)
-        label(regular,"Up / Down   Select      Enter   Apply      Esc   Return",22,58,600,muted)
+        if self.tabs then
+            box(16,52,190,32,{.10,.22,.26})
+            label(regular,"Tab: "..(self.tab=="Cheats" and "Mods" or "Cheats"),28,59,165,mint)
+            label(regular,"Up/Down Select   Enter Apply   Esc Return",222,58,400,muted)
+        else
+            label(regular,"Up / Down   Select      Enter   Apply      Esc   Return",22,58,600,muted)
+        end
         self.selected = math.max(1,math.min(#rows,self.selected))
         local offset=math.floor((self.selected-1)/pageSize)*pageSize
         for i=1,pageSize do
@@ -82,6 +88,12 @@ function Menu.new(g, profile, shortcut)
         local ok,err=pcall(paint,session,rows,hud)
         g.pop()
         if not ok then error(err,0) end
+    end
+    function self.hit_tab(x,y)
+        if not self.tabs then return false end
+        local left,top,scale=geometry()
+        x,y=(x-left)/scale,(y-top)/scale
+        return x>=16 and x<=206 and y>=52 and y<=84
     end
     function self.hit(x,y)
         local left,top,scale=geometry()

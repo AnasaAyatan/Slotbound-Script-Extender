@@ -93,3 +93,13 @@ resource and roster events, run statistics, reward bounds, observation-mode
 refusal, isolated-mode candidate writes and exactly-once inventory spending.
 Synthetic results do not establish the real game's interpretation of coins,
 credits, HP or isolated identity. The published preview remains unchanged.
+
+## Optional cheat controls
+
+The retail adapter now advertises `caps.cheats` separately from item effects.
+The built-in `sbse.cheats` package registers controls during load with
+`api.register_cheat(key, label, kind, amount)`. Only the native menu can invoke
+a registered control; item awards are unaffected. The `cheat.used` event
+reports `kind`, optional `amount`, and `automatic` (whether a maintenance
+write occurred from the frame loop rather than the menu). A separate
+`run_stats.cheats` counter tracks accepted changes. See [cheat menu](cheat-menu.md).

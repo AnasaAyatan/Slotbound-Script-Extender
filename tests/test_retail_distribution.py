@@ -47,13 +47,13 @@ from pathlib import Path
 sys.path.insert(0,str(Path.cwd()))
 from tools.prepare_retail import build_observer
 from src.manager.controller import Manager
-from src.runtime.game_export import add_quartermaster,add_metrics,add_starter
+from src.runtime.game_export import add_quartermaster,add_metrics,add_starter,add_cheats
 from src.runtime.package_runner import review
 m=Manager(Path(sys.argv[1])/'state')
-for add in (add_starter,add_metrics,add_quartermaster): add(m)
+for add in (add_starter,add_metrics,add_quartermaster,add_cheats): add(m)
 summary,payload=review(m,'luajit21')
-assert len(payload['packages'])==3
-assert b'grant_coins' in build_observer('fixture',Path(sys.argv[1])/'evidence.txt',payload['packages'])
+assert len(payload['packages'])==4
+assert b'register_cheat' in build_observer('fixture',Path(sys.argv[1])/'evidence.txt',payload['packages'])
 from src.manager.retail_runs import RetailRuns
 assert RetailRuns(m.root)
 """

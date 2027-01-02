@@ -248,7 +248,7 @@ companion:
 py -3.13 -B .\tools\build_retail_player.py .\dist\retail
 ```
 
-The native-only ZIP includes the desktop manager, game-side Lua, three
+The native-only ZIP includes the desktop manager, game-side Lua, four
 starter packages, the verified-loader launcher and recovery tools. The
 external companion does not bundle its separate Lua worker dependency in
 this variant. Pass `--wheel path\to\lupa-2.6-cp313-cp313-win_amd64.whl`

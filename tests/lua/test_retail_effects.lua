@@ -26,6 +26,19 @@ return function(observer, isolation)
     assert(O.apply(world,"grant_coins",g.valid,50) and world.coins==150)
     world.coins=999990
     assert(not O.apply(world,"grant_coins",g.valid,50) and world.coins==999990)
+    world.coins=10;world.jungsu=1;world.coreFreeRerollsRemaining=98
+    assert(not O.apply_cheat(world,"grant_rerolls",g.valid,2) and world.coreFreeRerollsRemaining==98)
+    assert(O.apply_cheat(world,"grant_essence",g.valid,10) and world.jungsu==11)
+    assert(not O.apply_cheat(world,"grant_essence",g.valid,11) and world.jungsu==11)
+    assert(not O.apply_cheat(world,"floor_coins",g.valid,5001) and world.coins==10)
+    assert(O.apply_cheat(world,"floor_coins",g.valid,500) and world.coins==500)
+    local ok,msg,changed=O.apply_cheat(world,"floor_coins",g.valid,100)
+    assert(ok and not changed and world.coins==500,"floor lowered a resource")
+    local checks=0
+    assert(not O.apply_cheat(world,"floor_coins",function() checks=checks+1;return checks==1 end,900))
+    assert(world.coins==500,"guard loss permitted write")
+    world.jungsu=nil
+    assert(not O.apply_cheat(world,"grant_essence",g.valid,1))
     world.battlefield={wave={id=1,active=false},mode="spin"}
     world.phase="battle";world.battlefield.mode="battle";world.battlefield.wave.active=true
     world.battlefield.allies={{hp=1,maxHp=5},{hp=2,maxhp=6},{hp=0,maxHp=10},{hp=1,maxHp=9,dead=true}}

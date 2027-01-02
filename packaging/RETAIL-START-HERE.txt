@@ -1,4 +1,4 @@
-SBSE RETAIL PREVIEW 3 | SLOTBOUND STEAM BUILD 27477013
+SBSE RETAIL PREVIEW 4 | SLOTBOUND STEAM BUILD 27477013
 
 Prerequisites: Windows x64, standard Python 3.13 with Tk and the py launcher.
 No admin privileges needed. Extract the entire ZIP outside the Steam game
@@ -13,7 +13,7 @@ profiles are kept. Delete an unused app version only after its game and
 manager sessions have ended.
 
 Start Steam, close Slotbound, open In-game Lua in SBSE, and create or select
-a profile. Add Field provisions, Run metrics or Quartermaster. In Mods,
+a profile. Add Field provisions, Run metrics, Quartermaster or the optional Cheat menu. In Mods,
 select a mod and open Mod settings to configure it. Launch retail profile,
 review the approved mods, and press F10 inside Slotbound. Normal mode blocks
 all SBSE gameplay effects; the normal game may still save progress.
@@ -28,7 +28,10 @@ ownership record require manual review.
 Isolated observation and isolated effects are experimental and require
 offline confirmation, a separate save identity and other checks; read
 docs/retail-lovely-trial.md first. There is no promise of Steam Cloud or
-arbitrary OS-write isolation. Effects are not verified in the real game.
+arbitrary OS-write isolation. Effects are not verified in the real game. Use Tab within native F10 to
+switch to Cheats. The optional cheat package provides bounded direct
+resources, heal and minimum-maintenance controls. All are blocked in normal
+retail sessions and initially off in isolated effects mode.
 
 The full package includes the pinned Lua 5.1 external companion library.
 The "-native-only" package does not bundle that library; native game Lua

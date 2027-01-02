@@ -81,6 +81,16 @@ class RetailReceiptTests(unittest.TestCase):
         self.assertEqual(result["runtime_package_failures_observed"],1)
         self.assertEqual(result["runtime_package_blocks_observed"],1)
 
+    def test_cheat_evidence_is_separate_and_blocked_receipt_cannot_pass(self):
+        events=[name+" 0" for name in retail_receipt.MILESTONES]
+        self.write(events[:-1]+["cheat_grant_coins 1","cheat_floor_coins 1","cheat_floor_coins 1"]+events[-1:])
+        result=retail_receipt.report(self.stage,cleanup="removed")
+        self.assertTrue(result["unexpected_effect_evidence"])
+        self.assertEqual(result["status"],"retail_trial_incomplete")
+        self.assertEqual(result["observed_cheat_uses"]["floor_coins"],2)
+        self.assertEqual(result["observed_effect_uses"]["grant_coins"],0)
+        self.assertFalse(result["gameplay_effects_verified"])
+
     def test_absent_evidence(self):
         result = retail_receipt.report(self.stage)
         self.assertEqual(result["status"], "retail_trial_incomplete")

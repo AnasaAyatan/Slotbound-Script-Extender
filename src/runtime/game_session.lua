@@ -20,8 +20,8 @@ end
 
 -- The descriptor is data, not a callback or a raw game-world setter.
 -- Old hosts support exactly the original two string effects.
-local function inventory(effectKinds)
-    local bag = {items={}, running=false, pending={}}
+local function inventory(effectKinds, cheatKinds)
+    local bag = {items={}, cheats={}, running=false, pending={}}
     local owned = {}
     local function find(owner, key)
         return assert(owned[owner] and owned[owner][key], "undefined item")
@@ -53,6 +53,27 @@ local function inventory(effectKinds)
         owned[owner][key] = item
         bag.items[#bag.items+1] = item
     end
+    -- Only the explicit built-in cheat package can register these separate
+    -- menu controls; no package callback can invoke one directly.
+    function bag.register_cheat(owner,key,label,kind,amount)
+        assert(owner=="sbse.cheats","Cheat controls belong to the built-in cheat package")
+        assert(type(key)=="string" and #key<=32 and key:match("^[a-z][a-z0-9_]*$"),"invalid cheat key")
+        assert(type(label)=="string" and #label>0 and #label<=36 and not label:find("%c"),"invalid cheat label")
+        local cap=cheatKinds[kind]
+        assert(type(cap)=="table","unsupported cheat control")
+        if cap.maximum then
+            assert(integer(amount) and amount>=1 and amount<=cap.maximum,"cheat amount outside bounds")
+        else
+            assert(amount==nil,"cheat does not take an amount")
+        end
+        for _,row in ipairs(bag.cheats) do assert(row.key~=key,"duplicate cheat control") end
+        assert(#bag.cheats<16,"cheat control limit")
+        bag.cheats[#bag.cheats+1]={owner=owner,key=key,label=label,kind=kind,
+            amount=amount,toggle=cap.toggle==true,enabled=false}
+    end
+    function bag.clear_cheats()
+        for _,row in ipairs(bag.cheats) do row.enabled=false end
+    end
     function bag.count(owner, key) return find(owner,key).quantity end
     function bag.change(item, delta)
         item.quantity = item.quantity + delta
@@ -83,20 +104,22 @@ function Session.new(packages, host)
     local available = host.isolated
     if observation then available=host.available end
     assert(type(available)=="function", "missing session availability check")
-    local counters = {waves=0, spins=0, used=0}
-    local runStats={waves=0,spins=0,used=0,seconds=0}
+    local counters = {waves=0, spins=0, used=0, cheats=0}
+    local runStats={waves=0,spins=0,used=0,seconds=0,cheats=0}
+    local cheatElapsed=0
     local lastResources,lastAllies
     local effectKinds=host.effect_kinds or {heal_allies={descriptor=false},free_spins={descriptor=false}}
+    local cheatKinds=host.cheat_kinds or {}
     local function publish_state()
         snapshot.connected, snapshot.menu = true, host.menu()
         snapshot.playing = snapshot.active==true and not snapshot.menu
         snapshot.resources=resources(snapshot)
         if host.allied_roster~=true then snapshot.allies=nil end
         snapshot.run_stats={active=bag~=nil and bag.running==true,waves=runStats.waves,
-            spins=runStats.spins,used=runStats.used,seconds=runStats.seconds}
+            spins=runStats.spins,used=runStats.used,seconds=runStats.seconds,cheats=runStats.cheats}
         snapshot.capabilities={contract=2,resources=true,resource_changes=true,
             allied_roster=host.allied_roster==true,run_stats=true,items=true,
-            effects=effectKinds,effect_session=not observation,
+            effects=effectKinds,cheats=cheatKinds,effect_session=not observation,
             effects_enabled=not observation and host.effects()==true}
         if runtime then runtime.set_state(snapshot) end
     end
@@ -147,6 +170,7 @@ function Session.new(packages, host)
     local function finish()
         if not bag.running then return end
         bag.running, wave, spin = false, nil, nil
+        bag.clear_cheats();cheatElapsed=0
         lastResources,lastAllies=nil,nil
         publish_state()
         for _, item in ipairs(bag.items) do
@@ -161,7 +185,7 @@ function Session.new(packages, host)
             finish()
         elseif s.active and not bag.running then
             bag.running = true
-            runStats={waves=0,spins=0,used=0,seconds=0}
+            runStats={waves=0,spins=0,used=0,seconds=0,cheats=0}
             lastResources=resources(s)
             lastAllies=roster_signature(s.allies)
             publish_state()
@@ -181,7 +205,7 @@ function Session.new(packages, host)
                 enabled[package.id] = true
             end
         end
-        bag = inventory(effectKinds)
+        bag = inventory(effectKinds,cheatKinds)
         runtime = Host.addon(selected, refresh(), bag)
         runtime.start()
         for _, plugin in ipairs(runtime.report().plugins) do
@@ -238,11 +262,73 @@ function Session.new(packages, host)
             end
         end
     end
-    function self.frame(dt)
+    local function apply_cheat(control,automatic)
+        if busy or observation or not host.effects() or not runtime.active(control.owner)
+                or type(host.apply_cheat)~="function" then
+            return false,"Cheat effects blocked"
+        end
+        busy=true
+        local ok,accepted,message,changed=pcall(host.apply_cheat,control.kind,control.amount)
+        busy=false
+        if not ok or accepted~=true then return false,(ok and message) or "Cheat unavailable" end
+        if changed==true then
+            counters.cheats=counters.cheats+1
+            runStats.cheats=runStats.cheats+1
+            refresh()
+            send("cheat.used",{kind=control.kind,amount=control.amount,automatic=automatic==true})
+        end
+        return true,message
+    end
+    function self.clear_cheats()
+        if bag then bag.clear_cheats() end
+        cheatElapsed=0
+    end
+    function self.cheats()
+        local rows={}
+        for _,row in ipairs(bag.cheats) do
+            if runtime.active(row.owner) then rows[#rows+1]={key=row.key,label=row.label,
+                kind=row.kind,amount=row.amount,toggle=row.toggle,enabled=row.enabled} end
+        end
+        return rows
+    end
+    function self.cheat(key)
+        -- This entry point is host-only, reached by a deliberate menu action.
+        if observation or not host.effects() then return false,"Offline cheat effects blocked" end
+        local s=sync()
+        if not (s.menu and s.active and bag.running) then return false,"Requires a live run and open menu" end
+        for _,row in ipairs(bag.cheats) do
+            if row.key==key and runtime.active(row.owner) then
+                if row.toggle and row.enabled then
+                    row.enabled=false
+                    return true,"Disabled "..row.label
+                end
+                local ok,message=apply_cheat(row)
+                if ok and row.toggle then row.enabled=true;cheatElapsed=0 end
+                return ok,message
+            end
+        end
+        return false,"Unknown cheat control"
+    end
+    function self.frame(dt,allowAutomatic)
         local s = sync()
         if bag.running and s.playing and finite(dt) and dt>=0 then
             runStats.seconds=runStats.seconds+math.min(dt,1)
             publish_state()
+        end
+        -- Maintenance controls run at most four times per second and only
+        -- from the verified native update wrapper, never fallback sampling.
+        if observation or not host.effects() then
+            self.clear_cheats()
+        elseif allowAutomatic==true and bag.running and s.playing and finite(dt) and dt>=0 then
+            cheatElapsed=cheatElapsed+math.min(dt,1)
+            if cheatElapsed>=0.25 then
+                cheatElapsed=0
+                for _,row in ipairs(bag.cheats) do
+                    if row.enabled and runtime.active(row.owner) then
+                        apply_cheat(row,true)
+                    elseif row.enabled then row.enabled=false end
+                end
+            end
         end
         observe_changes()
         send("host.frame", {dt=dt, connected=true, menu=s.menu, playing=s.playing})
@@ -304,7 +390,7 @@ function Session.new(packages, host)
     end
     function self.report()
         local result=runtime.report()
-        result.observed={waves=counters.waves, spins=counters.spins, used=counters.used}
+        result.observed={waves=counters.waves, spins=counters.spins, used=counters.used, cheats=counters.cheats}
         return result
     end
     function self.reset_run()

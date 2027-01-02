@@ -60,7 +60,9 @@ def report(stage: Path, gameplay: bool = False, cleanup: str = "unknown", *, man
     for name in names:
         if index < len(MILESTONES) and name == MILESTONES[index]:
             index += 1
-    errors = "adapter_error" in names or "isolation_lost" in names or diagnostic is not None
+    reported_write = any(name.startswith(("effect_", "cheat_")) for name in names)
+    unexpected_write = reported_write and not (plan["effects_allowed"] and "isolation_ready" in names)
+    errors = "adapter_error" in names or "isolation_lost" in names or diagnostic is not None or unexpected_write
     title_passed = index == len(MILESTONES) and not errors
     wave_count = waves[-1] if waves else 0
     spin_count = spins[-1] if spins else 0
@@ -133,8 +135,12 @@ def report(stage: Path, gameplay: bool = False, cleanup: str = "unknown", *, man
         "packages_loaded": next((int(e.split()[1]) for e in reversed(events) if e.startswith("packages_loaded ")), None),
         "observed_effect_uses": {kind: names.count("effect_" + kind)
                                  for kind in ("free_spins", "heal_allies", "grant_coins")},
+        "observed_cheat_uses": {kind: names.count("cheat_" + kind) for kind in
+                               ("grant_coins","free_spins","heal_allies","grant_essence","grant_rerolls",
+                                "floor_coins","floor_credits")},
         "in_game_execution_verified": "ready" in names and "frame" in names,
         "gameplay_effects_verified": False,
+        "unexpected_effect_evidence": unexpected_write,
         "observed_wave_starts": wave_count,
         "observed_spin_completions": spin_count,
         "gameplay_observation_threshold_met": gameplay_threshold,

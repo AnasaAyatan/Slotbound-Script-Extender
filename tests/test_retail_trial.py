@@ -88,6 +88,15 @@ end}
     return summary,payload
 
 
+def cheat_profile(root):
+    from src.manager.controller import Manager
+    from src.runtime.game_export import add_cheats
+    from src.runtime.package_runner import review
+    manager=Manager(root/"state")
+    add_cheats(manager)
+    return review(manager,"luajit21")
+
+
 class RetailTrialTests(unittest.TestCase):
     def test_lovely_manifest(self):
         m = tomllib.loads((retail.SDK / "lovely.toml").read_text())
@@ -215,6 +224,20 @@ class RetailTrialTests(unittest.TestCase):
             self.assertEqual(summary["load_order"],["sbse.quartermaster","fixture.audit"])
             self.assertIn("grant_coins",payload["packages"][0]["source"])
 
+    def test_cheat_profile_is_explicit_and_configurable(self):
+        with TemporaryDirectory() as temp:
+            root=Path(temp)
+            summary,payload=cheat_profile(root)
+            self.assertEqual(summary["load_order"],["sbse.cheats"])
+            self.assertEqual(payload["packages"][0]["config"]["coin_floor"],500)
+            self.assertIn("register_cheat",payload["packages"][0]["source"])
+            from src.manager.controller import Manager
+            m=Manager(root/"state")
+            m.set_config("sbse.cheats","coin_floor","900","default")
+            from src.runtime.package_runner import review
+            _,changed=review(m,"luajit21")
+            self.assertEqual(changed["packages"][0]["config"]["coin_floor"],900)
+
     def test_fixture_on_lua51_and_luajit(self):
         if not importlib.util.find_spec("lupa"):
             self.skipTest("Install the pinned Lua test dependency")
@@ -247,6 +270,14 @@ class RetailTrialTests(unittest.TestCase):
                     bundle=retail.build_observer("fixture",ev,payload["packages"],profile=summary["profile"],
                                                 starter=False,isolated=allow,allow_effects=allow)
                     self.assertTrue(ext(bundle,str(ev),allow))
+                cheat_root=Path(temp)/"cheats";cheat_root.mkdir()
+                summary,payload=cheat_profile(cheat_root)
+                cheat=vm.execute((retail.ROOT/"tests/lua/test_retail_cheats.lua").read_bytes())
+                for allow in (False,True):
+                    ev=cheat_root/("effects.txt" if allow else "observe.txt")
+                    bundle=retail.build_observer("fixture",ev,payload["packages"],profile=summary["profile"],
+                                                starter=False,isolated=allow,allow_effects=allow)
+                    self.assertTrue(cheat(bundle,str(ev),allow))
                 effects = vm.execute((retail.ROOT/"tests/lua/test_retail_effects.lua").read_bytes())
                 self.assertTrue(effects((retail.SDK/"observer.lua").read_bytes(),
                                         (retail.SDK/"isolation.lua").read_bytes()))

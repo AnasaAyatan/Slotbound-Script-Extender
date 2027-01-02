@@ -58,10 +58,12 @@ elif sys.argv[1:] == ["--retail-self-test"]:
         try:
             if not view.retail or view.tabs.tab(view.tabs.select(),"text")!="In-game Lua":
                 raise RuntimeError("Missing native dashboard")
-            with patch("tkinter.messagebox.showerror",side_effect=RuntimeError):
+            with patch("tkinter.messagebox.showerror",side_effect=RuntimeError), \
+                    patch("tkinter.messagebox.askyesno",return_value=True):
                 view.add_field_kit()
                 view.add_metrics()
                 view.add_quartermaster()
+                view.add_cheats()
                 row=next(r for r in m.snapshot()["mods"] if r["id"]=="sbse.quartermaster")
                 def save(overrides,expected):
                     m.save_settings(row["id"],"default",version=row["version"],
@@ -78,7 +80,7 @@ elif sys.argv[1:] == ["--retail-self-test"]:
                     raise RuntimeError("Settings form failed")
                 summary,payload=review(m,"luajit21")
                 quarter=next(p for p in payload["packages"] if p["id"]=="sbse.quartermaster")
-                if len(payload["packages"])!=3 or quarter["config"]["coin_reward"]!=reward:
+                if len(payload["packages"])!=4 or quarter["config"]["coin_reward"]!=reward:
                     raise RuntimeError("Settings not included in reviewed profile")
                 if b"grant_coins" not in build_observer("fixture",Path(tmp)/"evidence",payload["packages"]):
                     raise RuntimeError("Missing retail observer")

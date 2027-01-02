@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "sbse.cheats",
+  "name": "SBSE Cheats",
+  "version": "1.0.0",
+  "entrypoint": "main.lua",
+  "requires_sbse": ">=0.1.0 <1.0.0",
+  "description": "Optional offline-only direct controls and bounded resource maintenance. Normal retail sessions only display blocked controls.",
+  "settings": {
+    "coins": {"type":"slider","label":"Coins per click","default":100,"min":10,"max":100,"step":10},
+    "spins": {"type":"slider","label":"Spin credits per click","default":5,"min":1,"max":5,"step":1},
+    "essence": {"type":"slider","label":"Essence per click","default":5,"min":1,"max":10,"step":1},
+    "rerolls": {"type":"slider","label":"Rerolls per click","default":2,"min":1,"max":5,"step":1},
+    "coin_floor": {"type":"slider","label":"Maintain minimum coins","default":500,"min":100,"max":5000,"step":100},
+    "credit_floor": {"type":"slider","label":"Maintain minimum spin credits","default":5,"min":1,"max":20,"step":1}
+  }
+}

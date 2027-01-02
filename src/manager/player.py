@@ -81,6 +81,7 @@ class Player(ManagerWindow):
             self._buttons(game, [("Add Field provisions", self.add_field_kit),
                                  ("Add Run metrics", self.add_metrics),
                                  ("Add Quartermaster", self.add_quartermaster),
+                                 ("Add Cheat menu", self.add_cheats),
                                  ("Refresh history", self.refresh_retail)], row=3)
             self.retail_status = ttk.Label(game, text="No managed retail session", style="Muted.TLabel", wraplength=780)
             self.retail_status.grid(row=4, column=0, sticky="w", pady=(4,6))
@@ -149,6 +150,14 @@ class Player(ManagerWindow):
 
     def add_quartermaster(self):
         self._action("Add Quartermaster", lambda: game_export.add_quartermaster(self.manager))
+
+    def add_cheats(self):
+        if messagebox.askyesno("Add optional cheat menu?",
+                "This adds the SBSE Cheats mod to the active profile. In normal retail play "
+                "its controls are blocked. Actual effects require an approved offline isolated "
+                "effects session and explicit activation in F10. Continue?",
+                parent=self.root, default="no"):
+            self._action("Add Cheat menu", lambda: game_export.add_cheats(self.manager))
 
     def launch_retail(self, isolate=False, effects=False):
         try:

@@ -14,16 +14,16 @@ EXTRA = (
     "tools/Test-SBSERetail.ps1", "tools/Recover-SBSERetail.ps1", "tools/prepare_retail.py", "tools/retail_receipt.py",
     "sdk/slotbound/retail/observer.lua", "sdk/slotbound/retail/lovely.toml",
     "sdk/slotbound/retail/isolation.lua", "sdk/slotbound/retail/isolation.toml",
-    "docs/retail-lovely-trial.md", "docs/gameplay-scripting.md",
+    "docs/retail-lovely-trial.md", "docs/gameplay-scripting.md", "docs/cheat-menu.md",
 )
-VERSION = "0.3.0-retail-preview.3"
+VERSION = "0.3.0-retail-preview.4"
 
 
 def build(wheel=None):
     items = build_player.player_items(wheel)
     for name in EXTRA:
         items[name] = build_player.source(name)
-    for mid in ("sbse.run-metrics", "sbse.quartermaster"):
+    for mid in ("sbse.run-metrics", "sbse.quartermaster","sbse.cheats"):
         files = {f"{mid}/{name}": build_player.source(f"examples/game/{mid}/{name}")
                  for name in ("mod.json", "main.lua")}
         items.update({"examples/game/" + key: value for key, value in files.items()})
