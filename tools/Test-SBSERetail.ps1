@@ -65,6 +65,7 @@ $mutexKey = ([BitConverter]::ToString(
 $mutex = [Threading.Mutex]::new($false,("Local\SBSE-Retail-$mutexKey"))
 $locked = $false
 $installed = $false
+$cleanup = "unknown"
 $loaderCreated = $null
 $loaderModified = $null
 try {
@@ -103,6 +104,7 @@ try {
 } finally {
     try {
         if ($installed) {
+            $cleanup = "not_removed"
             if (Get-Process -Name Slotbound -ErrorAction SilentlyContinue) {
                 Write-Warning "Close Slotbound and remove ONLY this trial DLL after verifying its SHA-256: $loader ; expected $expectedDll"
             } elseif ((Test-Path -LiteralPath $loader -PathType Leaf) -and
@@ -110,6 +112,7 @@ try {
                 [IO.File]::GetCreationTimeUtc($loader) -eq $loaderCreated -and
                 [IO.File]::GetLastWriteTimeUtc($loader) -eq $loaderModified) {
                 Remove-Item -LiteralPath $loader
+                $cleanup = "removed"
                 Write-Host 'Temporary Lovely loader removed.'
             } else { Write-Warning 'Loader missing or changed; no file removed.' }
         }
@@ -118,40 +121,10 @@ try {
         $mutex.Dispose()
     }
 }
-$events = @()
-if (Test-Path -LiteralPath $plan.evidence -PathType Leaf) {
-    $events = @(Get-Content -LiteralPath $plan.evidence | Where-Object { $_ -match ('^' + $plan.token + ' [a-z_]+ [0-9]+$') })
-}
-$names = @($events | ForEach-Object { ($_ -split ' ')[1] })
-$boot = $names -contains 'boot'
-$ready = $names -contains 'ready'
-$frame = $names -contains 'frame'
-$menu = $names -contains 'menu_open' -and $names -contains 'menu_draw' -and $names -contains 'menu_close'
-$clean = $names -contains 'shutdown'
-$waves = @($events | Where-Object { $_ -match ' wave [0-9]+$' })
-$spins = @($events | Where-Object { $_ -match ' spin [0-9]+$' })
-$waveCount = if ($waves.Count) { [int](($waves[-1] -split ' ')[2]) } else { 0 }
-$spinCount = if ($spins.Count) { [int](($spins[-1] -split ' ')[2]) } else { 0 }
-$diagnostic = $null
-if (Test-Path -LiteralPath ($plan.evidence + '.error') -PathType Leaf) {
-    $diagnostic = Get-Content -LiteralPath ($plan.evidence + '.error') -Raw
-}
-$success = $boot -and $ready -and $frame -and $menu -and $clean -and ($names -notcontains 'adapter_error')
-[ordered]@{
-    status = $(if ($success) {'retail_title_trial_passed'} else {'retail_trial_incomplete'})
-    build_id = $plan.build_id
-    startup_hook = $boot
-    starter_activated = $ready
-    game_frame_observed = $frame
-    f10_render_and_close = $menu
-    clean_shutdown = $clean
-    effects_allowed = $false
-    in_game_execution_verified = ($ready -and $frame)
-    gameplay_effects_verified = $false
-    observed_wave_starts = $waveCount
-    observed_spin_completions = $spinCount
-    diagnostic = $diagnostic
-    evidence = $events
-    directory = $stage
-} | ConvertTo-Json -Depth 4
-if (!$success) { exit 2 }
+# Use the standard-library receipt reader rather than serializing Get-Content
+# results, which can include giant PowerShell provider object graphs in 5.1.
+$receiptArgs = @('-I','-B',(Join-Path $PSScriptRoot 'retail_receipt.py'),
+    '--stage',$stage,'--cleanup',$cleanup)
+if ($ObserveGameplay) { $receiptArgs += '--gameplay' }
+if ($PythonExe) { & $PythonExe @receiptArgs } else { & py -3.13 @receiptArgs }
+exit $LASTEXITCODE

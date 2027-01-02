@@ -20,8 +20,9 @@ The community API v1 release targets build 27012123.
 The development source now includes a Lovely-backed, observation-only trial for
 the reviewed Steam build. It starts the bundled Field provisions package inside
 the game, exposes the F10 observation menu and records actual callback evidence.
-It is **not yet verified on a retail installation** and does not enable item
-effects or arbitrary user profiles. See the [retail trial instructions](docs/retail-lovely-trial.md).
+The F10 title-screen menu and shutdown callback have been observed on the
+reviewed retail build. Gameplay event mapping, loader cleanup receipt, save
+isolation and effects remain unverified. Arbitrary user profiles are not enabled. See the [retail trial instructions](docs/retail-lovely-trial.md).
 The published preview.2 download is unchanged.
 
 ## Stable Companion 0.2.0

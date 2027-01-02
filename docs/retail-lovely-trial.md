@@ -1,6 +1,8 @@
 # Retail startup trial — Steam build 27477013
 
-Status: candidate, awaiting evidence from a real retail Slotbound session.
+Status: experimental. The title-screen menu and shutdown callback have been
+observed on the reviewed retail Slotbound session; gameplay mapping and the
+complete cleanup receipt remain pending.
 This source-only trial is separate from the released manager and developer
 loader. It is not a release of gameplay editing support.
 
@@ -48,9 +50,27 @@ update callbacks, F10 rendering/closure and ordinary shutdown. A complete
 title test reports retail_title_trial_passed. Send the JSON for review.
 A pass does not establish gameplay field semantics, save isolation or effects.
 
+The initial January 2, 2027 local test showed the native F10 menu, its
+Field provisions active state, and menu phase. The partial terminal receipt
+included menu_draw, menu_close and shutdown. Its first lines were truncated
+by PowerShell provider metadata serialization. The compact receipt reader
+now reads the original staged text directly, without requiring a second
+launch:
+
+```powershell
+py -3.13 -I -B .\tools\retail_receipt.py --stage "ACTUAL_EVIDENCE_DIRECTORY"
+```
+
+A previously recorded receipt uses cleanup=unknown; this cannot establish
+whether the temporary DLL was removed. The next preflight still refuses
+existing loaders. New launcher receipts record removal separately.
+
 After a title pass, with a backup and disposable unranked game session,
 repeat using -Launch -ObserveGameplay and manually complete a wave start
 and three spins. No automated inputs or in-game writes are performed.
+A gameplay receipt reports whether the observation threshold (one wave and
+three spins) was reached. Compare the recorded counts with the actions
+actually performed; a threshold alone does not validate the event mapping.
 The adapter uses phase, battlefield mode/wave and reel activity observations;
 the reported counts require live validation against the actual actions.
 Item inventory earned inside SBSE is diagnostic only; applying a kit or
@@ -64,7 +84,6 @@ The Python tests check fingerprint refusal, staging, the manifest and
 exclusive loader policy. The Lua fixture drives actual SBSE runtime
 activation, wave and spin transitions, F10 rendering and restoration of
 callbacks; it is not retail evidence. Windows CI parses the launcher and
-runs the fixture under Lua 5.1 and LuaJIT. A real installed game is still
-needed to approve the startup and observations. Do not enable gameplay
+runs the fixture under Lua 5.1 and LuaJIT. Live gameplay testing is still needed to validate the observations. Do not enable gameplay
 mutations or publish a production release until a separately isolated
 session and the exact state adapters have been verified.
