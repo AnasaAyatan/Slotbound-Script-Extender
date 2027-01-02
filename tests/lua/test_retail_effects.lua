@@ -19,8 +19,20 @@ return function(observer, isolation)
     assert(not O.apply(world,"free_spins",g.valid) and world.freeSpinCredits==6)
     world.slot.spin.active=false;world.freeSpinCredits=995
     assert(not O.apply(world,"free_spins",g.valid) and world.freeSpinCredits==995)
+    world.freeSpinCredits=1;world.coins=100;world.battlefield=nil
+    assert(O.apply(world,"free_spins",g.valid,2) and world.freeSpinCredits==3)
+    assert(not O.apply(world,"free_spins",g.valid,6) and world.freeSpinCredits==3)
+    assert(not O.apply(world,"grant_coins",g.valid,101) and world.coins==100)
+    assert(O.apply(world,"grant_coins",g.valid,50) and world.coins==150)
+    world.coins=999990
+    assert(not O.apply(world,"grant_coins",g.valid,50) and world.coins==999990)
+    world.battlefield={wave={id=1,active=false},mode="spin"}
     world.phase="battle";world.battlefield.mode="battle";world.battlefield.wave.active=true
     world.battlefield.allies={{hp=1,maxHp=5},{hp=2,maxhp=6},{hp=0,maxHp=10},{hp=1,maxHp=9,dead=true}}
+    local read=O.read(world)
+    assert(read.allies.total==4 and read.allies.living==2 and read.allies.wounded==2)
+    read.allies.units[1].hp=99
+    assert(world.battlefield.allies[1].hp==1,"snapshot leaked a raw unit")
     assert(O.apply(world,"heal_allies",g.valid))
     local a=world.battlefield.allies
     assert(a[1].hp==5 and a[2].hp==6 and a[3].hp==0 and a[4].hp==1)

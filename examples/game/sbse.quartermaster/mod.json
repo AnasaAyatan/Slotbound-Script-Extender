@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "sbse.quartermaster",
+  "name": "Quartermaster",
+  "version": "1.0.0",
+  "entrypoint": "main.lua",
+  "requires_sbse": ">=0.1.0 <1.0.0",
+  "description": "An original demonstration of resource events and configurable earned items. Effects require a validated offline disposable session.",
+  "settings": {
+    "coin_reward": {"type": "slider", "label": "Coins per pouch", "default": 50, "min": 10, "max": 100, "step": 10},
+    "spin_reward": {"type": "slider", "label": "Credits per token", "default": 2, "min": 1, "max": 5, "step": 1}
+  }
+}

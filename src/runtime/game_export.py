@@ -21,10 +21,11 @@ MODULES = ("runtime/sbse_runtime", "runtime/package_host", "runtime/game_session
            "ui/game_menu", "runtime/love_game", "runtime/slotbound_addon")
 STARTER = "sbse.provisions"
 METRICS = "sbse.run-metrics"
+QUARTERMASTER = "sbse.quartermaster"
 
 
 def add_example(manager: Manager, mid: str) -> None:
-    if mid not in (STARTER, METRICS):
+    if mid not in (STARTER, METRICS, QUARTERMASTER):
         raise PlanError("Unknown in-game example")
     source = ROOT / "examples" / "game" / mid
     if mid in manager.packages.inventory():
@@ -48,6 +49,10 @@ def add_starter(manager: Manager) -> None:
 
 def add_metrics(manager: Manager) -> None:
     add_example(manager, METRICS)
+
+
+def add_quartermaster(manager: Manager) -> None:
+    add_example(manager, QUARTERMASTER)
 
 
 def literal(value):

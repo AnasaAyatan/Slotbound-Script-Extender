@@ -3,7 +3,24 @@
 local Host = require("package_host")
 local Session = {}
 
-local function inventory()
+local RESOURCE_FIELDS={"coins","credits","hearts","rerolls","essence","cost"}
+local function finite(n)
+    return type(n)=="number" and n==n and math.abs(n)<math.huge
+end
+local function integer(n)
+    return finite(n) and n%1==0
+end
+local function resources(state)
+    local r={}
+    for _,name in ipairs(RESOURCE_FIELDS) do
+        if finite(state[name]) then r[name]=state[name] end
+    end
+    return r
+end
+
+-- The descriptor is data, not a callback or a raw game-world setter.
+-- Old hosts support exactly the original two string effects.
+local function inventory(effectKinds)
     local bag = {items={}, running=false, pending={}}
     local owned = {}
     local function find(owner, key)
@@ -13,10 +30,26 @@ local function inventory()
         assert(type(key)=="string" and #key<=32 and key:match("^[a-z][a-z0-9_]*$"), "invalid item key")
         assert(type(label)=="string" and #label>0 and #label<=36 and not label:find("%c"), "invalid label")
         assert(type(maximum)=="number" and maximum>=1 and maximum<=99 and maximum%1==0, "invalid limit")
-        assert(effect=="heal_allies" or effect=="free_spins", "unknown item effect")
+        local kind,amount
+        if type(effect)=="string" then
+            assert(effect=="heal_allies" or effect=="free_spins","unknown legacy item effect")
+            kind=effect
+        else
+            assert(type(effect)=="table" and getmetatable(effect)==nil,"invalid effect descriptor")
+            for k in pairs(effect) do assert(k=="kind" or k=="amount","unknown effect field") end
+            kind,amount=effect.kind,effect.amount
+            local cap=effectKinds[kind]
+            assert(type(cap)=="table" and cap.descriptor==true,"effect descriptor not supported by this host")
+            if cap.maximum then
+                assert(integer(amount) and amount>=1 and amount<=cap.maximum,"effect amount outside host bounds")
+            else
+                assert(amount==nil,"effect does not take an amount")
+            end
+        end
+        assert(effectKinds[kind]~=nil,"effect unavailable on this host")
         owned[owner] = owned[owner] or {}
         assert(not owned[owner][key] and #bag.items < 64, "duplicate item or full registry")
-        local item = {owner=owner, key=key, label=label, maximum=maximum, effect=effect, quantity=0}
+        local item = {owner=owner, key=key, label=label, maximum=maximum, effect=kind, amount=amount, quantity=0}
         owned[owner][key] = item
         bag.items[#bag.items+1] = item
     end
@@ -51,28 +84,76 @@ function Session.new(packages, host)
     if observation then available=host.available end
     assert(type(available)=="function", "missing session availability check")
     local counters = {waves=0, spins=0, used=0}
+    local runStats={waves=0,spins=0,used=0,seconds=0}
+    local lastResources,lastAllies
+    local effectKinds=host.effect_kinds or {heal_allies={descriptor=false},free_spins={descriptor=false}}
+    local function publish_state()
+        snapshot.connected, snapshot.menu = true, host.menu()
+        snapshot.playing = snapshot.active==true and not snapshot.menu
+        snapshot.resources=resources(snapshot)
+        if host.allied_roster~=true then snapshot.allies=nil end
+        snapshot.run_stats={active=bag~=nil and bag.running==true,waves=runStats.waves,
+            spins=runStats.spins,used=runStats.used,seconds=runStats.seconds}
+        snapshot.capabilities={contract=2,resources=true,resource_changes=true,
+            allied_roster=host.allied_roster==true,run_stats=true,items=true,
+            effects=effectKinds,effect_session=not observation,
+            effects_enabled=not observation and host.effects()==true}
+        if runtime then runtime.set_state(snapshot) end
+    end
     local phases = {menu=true, gameover=true, victory=true}
     local function refresh()
         assert(not stopped and available(), "modded session unavailable")
         snapshot = host.state()
         assert(type(snapshot)=="table" and type(snapshot.phase)=="string", "missing game state")
-        snapshot.connected, snapshot.menu = true, host.menu()
-        snapshot.playing = snapshot.active==true and not snapshot.menu
-        if runtime then runtime.set_state(snapshot) end
+        publish_state()
         return snapshot
     end
     local function send(event, data)
         runtime.emit(event, data)
         bag.flush(runtime)
     end
+    local function roster_signature(roster)
+        if type(roster)~="table" or type(roster.units)~="table" then return nil end
+        local parts={}
+        for _,u in ipairs(roster.units) do
+            parts[#parts+1]=tostring(u.hp)..":"..tostring(u.max_hp)..":"..tostring(u.living)
+        end
+        return table.concat(parts,";")
+    end
+    local function observe_changes()
+        if not bag.running then return end
+        local current=resources(snapshot)
+        if lastResources~=nil then
+            local changes={}
+            for _,name in ipairs(RESOURCE_FIELDS) do
+                local before,now=lastResources[name],current[name]
+                if before~=now then
+                    local delta=before~=nil and now~=nil and now-before or nil
+                    changes[#changes+1]={name=name,previous=before,value=now,
+                        available=now~=nil,delta=finite(delta) and delta or nil}
+                end
+            end
+            if #changes>0 then send("resources.changed",{changes=changes}) end
+        end
+        lastResources=current
+        local signature=roster_signature(snapshot.allies)
+        if lastAllies~=nil and signature~=lastAllies then
+            send("allies.changed",{available=signature~=nil,roster=snapshot.allies})
+        elseif lastAllies==nil and signature~=nil then
+            send("allies.changed",{available=true,roster=snapshot.allies})
+        end
+        lastAllies=signature
+    end
     local function finish()
         if not bag.running then return end
         bag.running, wave, spin = false, nil, nil
+        lastResources,lastAllies=nil,nil
+        publish_state()
         for _, item in ipairs(bag.items) do
             if item.quantity>0 then bag.change(item, -item.quantity) end
         end
         bag.flush(runtime)
-        send("run.ended", {})
+        send("run.ended", {stats=snapshot.run_stats})
     end
     local function sync()
         local s = refresh()
@@ -80,6 +161,10 @@ function Session.new(packages, host)
             finish()
         elseif s.active and not bag.running then
             bag.running = true
+            runStats={waves=0,spins=0,used=0,seconds=0}
+            lastResources=resources(s)
+            lastAllies=roster_signature(s.allies)
+            publish_state()
             send("run.started", {stage=s.stage})
         end
         return s
@@ -96,7 +181,7 @@ function Session.new(packages, host)
                 enabled[package.id] = true
             end
         end
-        bag = inventory()
+        bag = inventory(effectKinds)
         runtime = Host.addon(selected, refresh(), bag)
         runtime.start()
         for _, plugin in ipairs(runtime.report().plugins) do
@@ -121,6 +206,8 @@ function Session.new(packages, host)
         if bag.running and s.active and id~=nil and wave~=id then
             wave=id
             counters.waves=counters.waves+1
+            runStats.waves=runStats.waves+1
+            publish_state()
             send("wave.started", {number=id, stage=s.stage})
         end
     end
@@ -145,12 +232,19 @@ function Session.new(packages, host)
             spin=nil
             if s.active then
                 counters.spins=counters.spins+1
+                runStats.spins=runStats.spins+1
+                publish_state()
                 send("spin.finished", {number=id})
             end
         end
     end
     function self.frame(dt)
         local s = sync()
+        if bag.running and s.playing and finite(dt) and dt>=0 then
+            runStats.seconds=runStats.seconds+math.min(dt,1)
+            publish_state()
+        end
+        observe_changes()
         send("host.frame", {dt=dt, connected=true, menu=s.menu, playing=s.playing})
     end
     function self.menu(open)
@@ -169,15 +263,18 @@ function Session.new(packages, host)
             if item.owner==owner and item.key==key then
                 if item.quantity==0 then return false, "No "..item.label.." left" end
                 busy = true
-                local ok, accepted, message = pcall(host.apply, item.effect)
+                local ok, accepted, message = pcall(host.apply, item.effect, item.amount)
                 busy = false
                 if not ok or accepted~=true then
                     return false, (ok and message) or "Effect unavailable"
                 end
                 counters.used=counters.used+1
+                runStats.used=runStats.used+1
                 bag.change(item, -1)
                 refresh()
                 bag.flush(runtime)
+                send("item.used",{owner=item.owner,key=item.key,effect=item.effect,amount=item.amount,quantity=item.quantity})
+                observe_changes()
                 host.log("Used "..item.label)
                 return true, item.label.." used, "..item.quantity.." left"
             end
@@ -196,7 +293,7 @@ function Session.new(packages, host)
         for _, item in ipairs(bag.items) do
             if runtime.active(item.owner) then
                 rows[#rows+1] = {owner=item.owner, key=item.key, label=item.label,
-                    quantity=item.quantity, maximum=item.maximum, effect=item.effect}
+                    quantity=item.quantity, maximum=item.maximum, effect=item.effect, amount=item.amount}
             end
         end
         return rows

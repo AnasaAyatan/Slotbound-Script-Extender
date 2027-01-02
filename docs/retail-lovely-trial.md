@@ -2,7 +2,7 @@
 
 Status: experimental. The title-screen menu and shutdown callback have been
 observed on the reviewed retail Slotbound session. The launcher removed its
-own DLL, and the live gameplay spin count advanced from 0 to 2. Wave starts,
+own DLL, and the operator showed three completed spins before the first battle. Wave starts,
 full observation threshold, isolated identity and item effects remain unverified.
 This source-only trial is separate from the released manager and developer
 loader. It is not a release of gameplay editing support.
@@ -87,7 +87,7 @@ From the source checkout, run `py -3.13 -m src.manager.player`.
 Open **In-game Lua**, choose a profile under Profiles, install/request trusted
 ZIP mods under Mods, then choose **Launch retail profile**. The manager
 displays the exact package IDs, versions and content hash prefixes before
-launching a visible PowerShell process. Close the external Companion first.
+starting an independent managed launcher. Close the external Companion first.
 The installed profile is staged as a reviewed immutable entrypoint/config
 snapshot, not a live directory of editable scripts. Up to 32 packages can
 be staged (including dependencies). Scripts run in the game process; the
@@ -165,11 +165,10 @@ The receipt now reports independent spin and wave thresholds and a bounded
 samples, raw reel/payout/blink/pending signals, event edges, and missing hooks;
 no raw save contents or gameplay input are collected. A spin-only test can
 pass the spin threshold while the combined threshold remains incomplete.
-Complete three manual spins, wait until the reels and payouts settle after
-each, open F10, then quit normally. Inspect the receipt's spin count and
-`observation_findings`. These diagnostics and the synthetic regression
-fixtures do not establish that the revised mapping works in the real game
-until another retail test succeeds.
+The later operator screenshot showed **Completed spins 3**, **Wave starts 0**,
+and the spin phase. This confirms observation of pre-battle spins in retail;
+wave mapping and fallback-free isolated gameplay remain unverified. The
+receipt retains its separate spin and wave thresholds.
 
 
 ## Managed play and session history
@@ -199,7 +198,15 @@ and verifies it on every reuse. A changed archive is refused.
 **Isolated observation** uses the same reviewed profile and requires selecting
 the actual stock save folder, a verified Lovely ZIP (or cache), and explicit
 offline/disconnected confirmation. This does not enable item effects.
-The guarded CLI remains available for the later effect-validation milestone.
+**Isolated effects** selects a previous managed, successful effect-blocked
+isolated session. It requires a matching build and guard, complete package
+activation, valid strict observation milestones, unchanged recognized stock
+saves, and no missing callbacks or active fallback samples. Use the same
+stock save folder and Steam installation as the prior receipt. The new
+launch uses a fresh disposable identity; effects are still off until the
+player explicitly enables Mode in F10. The CLI enforces the same proof and
+target checks. The proof is local diagnostic evidence, not an attestation
+of isolation from all OS or Steam APIs.
 
 ### Mod authoring example
 
@@ -213,7 +220,12 @@ failed plugins and dependent blocks are counted in the receipt without
 copying arbitrary mod logs. A synthetic three-package fixture tests
 dependency disable/re-enable and both real example entrypoints.
 
-The manager dashboard and the example are source-branch features until a
+**Add Quartermaster** installs a configurable supply pouch / spin token
+example with reward bounds, resource status and ally summary. See the
+[gameplay scripting contract](gameplay-scripting.md) for event schemas and
+capability detection. Its experimental coin effect is not retail-validated.
+
+The manager dashboard and the examples are source-branch features until a
 later validated release. Actual event semantics, isolated identity and
 effect application still require retail validation; successful fixtures are
 not evidence of a real game's behavior.

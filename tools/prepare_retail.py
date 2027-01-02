@@ -100,15 +100,36 @@ def verify_proof(stage):
     stage = stage.resolve(strict=True)
     previous = json.loads(_read_text(stage / "prepared.json", 65536))
     receipt = json.loads(_read_text(stage / "receipt.json", 1024 * 1024))
+    if not isinstance(previous,dict) or not isinstance(receipt,dict) or not isinstance(receipt.get("save_audit"),dict):
+        raise ValueError("Invalid isolation proof metadata")
     raw = report(stage, True, receipt.get("loader_cleanup", "unknown"))
+    trace=raw.get("observation_trace",{})
     if not (previous.get("isolation_requested") is True and previous.get("offline_confirmed") is True
             and previous.get("effects_allowed") is False and previous.get("guard_sha256") == guard_digest()
             and raw["isolation_ready"] and raw["isolation_shutdown"]
             and raw["gameplay_observation_threshold_met"] and raw["loader_cleanup"] == "removed"
-            and raw["profile_activation_complete"] is not False
+            and raw["profile_activation_complete"] is True
+            and (raw["packages_loaded"] or 0)>0 and raw["packages_loaded"]==raw["packages_active"]
             and raw["runtime_package_failures_observed"] == 0 and raw["runtime_package_blocks_observed"] == 0
+            and trace.get("update_hook_missing")==0 and trace.get("draw_hook_missing")==0
+            and trace.get("fallback_active_samples")==0
             and receipt.get("save_audit", {}).get("status") == "unchanged"):
         raise ValueError("A successful effect-blocked isolated gameplay receipt is required")
+    if (receipt.get("build_id")!=BUILD or receipt.get("profile_name")!=previous.get("profile_name")
+            or receipt.get("isolation_requested") is not True
+            or receipt.get("effects_allowed") is not False
+            or receipt.get("isolation_ready") is not True or receipt.get("isolation_shutdown") is not True):
+        raise ValueError("Isolation receipt does not match the completed trial")
+    return previous
+
+
+def verify_effect_target(proof, save_dir, manifest):
+    previous=verify_proof(proof)
+    if (save_dir is None or not isinstance(previous.get("save_dir"),str) or not isinstance(previous.get("manifest"),str)
+            or Path(previous["save_dir"]).resolve(strict=True)!=Path(save_dir).resolve(strict=True)
+            or Path(previous["manifest"]).resolve()!=Path(manifest).resolve()):
+        raise ValueError("Use the same verified stock save folder and installation as the isolation proof")
+    return previous
 
 
 def prepare(stage: Path, manifest: Path | None = None, *, profile=False, expect=None,
@@ -138,7 +159,7 @@ def prepare(stage: Path, manifest: Path | None = None, *, profile=False, expect=
     if enable_effects:
         if not isolate or isolation_proof is None:
             raise ValueError("Effects require an isolated session and prior successful isolation proof")
-        verify_proof(isolation_proof)
+        verify_effect_target(isolation_proof, save_dir, manifest)
     isolation = {}
     token = secrets.token_hex(16)
     if isolate:

@@ -30,6 +30,64 @@ def multi_profile(root):
     return summary,payload
 
 
+def extended_profile(root):
+    from src.manager.controller import Manager
+    from src.runtime.game_export import add_quartermaster
+    from src.runtime.package_runner import review
+    manager=Manager(root/"state")
+    add_quartermaster(manager)
+    manifest={"schema_version":1,"id":"fixture.audit","name":"Fixture audit",
+              "version":"1.0.0","entrypoint":"main.lua","requires_sbse":">=0.1.0 <1.0.0",
+              "requires":{"sbse.quartermaster":"*"}}
+    script="""
+return {on_load=function(api)
+    local changes,rosters,used,available,missing=0,0,0,0,0
+    local caps=api.get_capabilities()
+    assert(caps.contract==2 and caps.effects.grant_coins.maximum==100)
+    api.subscribe("run.started",function()
+        assert(api.get_resources().coins==100 and api.get_run_stats().active)
+        local r=api.get_resources();r.coins=999
+        assert(api.get_resources().coins==100)
+    end)
+    api.subscribe("resources.changed",function(event)
+        for _,c in ipairs(event.changes) do
+            if c.name=="coins" then assert(c.delta==-10 or c.delta==50);changes=changes+1 end
+            if c.name=="essence" and c.available then available=available+1 end
+            if c.name=="essence" and not c.available then missing=missing+1 end
+        end
+    end)
+    api.subscribe("allies.changed",function(event)
+        if event.available then
+            local a=api.get_allies()
+            assert(a.total==1 and a.living==1 and a.wounded==1)
+            local hp=a.units[1].hp;a.units[1].hp=500
+            assert(api.get_allies().units[1].hp==hp)
+            rosters=rosters+1
+        end
+    end)
+    api.subscribe("item.used",function(event)
+        assert(event.owner=="sbse.quartermaster" and (event.amount==50 or event.amount==2))
+        used=used+1
+    end)
+    api.subscribe("run.ended",function(event)
+        assert(event.stats.spins==5 and event.stats.waves==1 and event.stats.used==used)
+        assert(available==1 and missing==1 and rosters==2)
+        if caps.effect_session then assert(used==2 and changes==4)
+        else assert(used==0 and changes==3) end
+    end)
+end}
+"""
+    archive=root/"audit.zip"
+    with zipfile.ZipFile(archive,"x") as z:
+        z.writestr("fixture.audit/mod.json",json.dumps(manifest))
+        z.writestr("fixture.audit/main.lua",script)
+    manager.install(archive)
+    manager.request("fixture.audit",True,"default")
+    summary,payload=review(manager,"luajit21")
+    assert summary["load_order"]==["sbse.quartermaster","fixture.audit"]
+    return summary,payload
+
+
 class RetailTrialTests(unittest.TestCase):
     def test_lovely_manifest(self):
         m = tomllib.loads((retail.SDK / "lovely.toml").read_text())
@@ -113,23 +171,34 @@ class RetailTrialTests(unittest.TestCase):
                     retail.verify_proof(stage)
                 token = result["token"]
                 events = ("boot","isolation_ready","ready","frame","menu_open","menu_draw","menu_close",
-                          "wave","spin","spin","spin","isolation_shutdown","shutdown")
+                          "wave","spin","spin","spin","trace_update_hook_missing","trace_draw_hook_missing",
+                          "trace_fallback_active_samples","isolation_shutdown","shutdown")
                 count = 0
                 lines = []
                 for event in events:
                     if event == "spin":
                         count += 1
                     lines.append(f"{token} {event} {count if event=='spin' else int(event=='wave')}")
+                lines.insert(2,f"{token} packages_active 1")
+                lines.insert(3,f"{token} packages_loaded 1")
                 (stage/"evidence.txt").write_text("\n".join(lines)+"\n")
-                (stage/"receipt.json").write_text(json.dumps({"loader_cleanup":"removed","save_audit":{"status":"unchanged"}}))
+                from tools.retail_receipt import report
+                receipt=report(stage,True,"removed",managed=True)
+                receipt["save_audit"]={"status":"unchanged"}
+                (stage/"receipt.json").write_text(json.dumps(receipt))
                 retail.verify_proof(stage)
+                wrong=base/"wrong";wrong.mkdir();(wrong/"save_fallback.dat").write_bytes(b"other")
                 second = base/"second";second.mkdir()
+                with self.assertRaisesRegex(ValueError,"same verified"):
+                    retail.prepare(second,base/"manifest",isolate=True,confirm_offline=True,save_dir=wrong,
+                                   state_dir=base/"state",enable_effects=True,isolation_proof=stage)
                 new = retail.prepare(second,base/"manifest",isolate=True,confirm_offline=True,
                                      save_dir=save,state_dir=base/"state",enable_effects=True,
                                      isolation_proof=stage)
                 self.assertTrue(new["effects_allowed"])
                 self.assertNotEqual(new["identity"],result["identity"])
-                (stage/"receipt.json").write_text(json.dumps({"loader_cleanup":"removed","save_audit":{"status":"changed"}}))
+                receipt["save_audit"]={"status":"changed"}
+                (stage/"receipt.json").write_text(json.dumps(receipt))
                 with self.assertRaisesRegex(ValueError,"successful"):
                     retail.verify_proof(stage)
 
@@ -139,6 +208,12 @@ class RetailTrialTests(unittest.TestCase):
             self.assertEqual(set(summary["load_order"]),{"sbse.provisions","sbse.run-metrics","fixture.dependent"})
             self.assertEqual(payload["packages"][0]["id"],"sbse.provisions")
             self.assertTrue(all(p["source"] for p in payload["packages"]))
+
+    def test_extended_item_example_profile(self):
+        with TemporaryDirectory() as folder:
+            summary,payload=extended_profile(Path(folder))
+            self.assertEqual(summary["load_order"],["sbse.quartermaster","fixture.audit"])
+            self.assertIn("grant_coins",payload["packages"][0]["source"])
 
     def test_fixture_on_lua51_and_luajit(self):
         if not importlib.util.find_spec("lupa"):
@@ -164,6 +239,14 @@ class RetailTrialTests(unittest.TestCase):
                                                 profile=summary["profile"],starter=False)
                 profile_fixture=vm.execute((retail.ROOT/"tests/lua/test_retail_profiles.lua").read_bytes())
                 self.assertTrue(profile_fixture(multi_body,str(multi_evidence)))
+                ext_root=Path(temp)/"extended";ext_root.mkdir()
+                summary,payload=extended_profile(ext_root)
+                ext=vm.execute((retail.ROOT/"tests/lua/test_retail_extended_api.lua").read_bytes())
+                for allow in (False,True):
+                    ev=ext_root/("effects.txt" if allow else "observe.txt")
+                    bundle=retail.build_observer("fixture",ev,payload["packages"],profile=summary["profile"],
+                                                starter=False,isolated=allow,allow_effects=allow)
+                    self.assertTrue(ext(bundle,str(ev),allow))
                 effects = vm.execute((retail.ROOT/"tests/lua/test_retail_effects.lua").read_bytes())
                 self.assertTrue(effects((retail.SDK/"observer.lua").read_bytes(),
                                         (retail.SDK/"isolation.lua").read_bytes()))

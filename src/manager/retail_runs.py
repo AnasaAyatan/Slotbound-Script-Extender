@@ -85,7 +85,22 @@ class RetailRuns:
     def running(self) -> bool:
         return self.process is not None and self.process.poll() is None
 
-    def start(self, review: dict, *, state: Path, isolate=False, confirm_offline=False, save_dir=None, lovely_zip=None) -> str:
+    def proof(self, run_id: str):
+        folder=self.path(run_id)
+        record=read_json(folder/"launch.json",65536)
+        if record.get("run_id")!=run_id or record.get("isolated") is not True or record.get("effects_requested"):
+            raise ValueError("Select a prior isolated observation session")
+        from tools.prepare_retail import verify_proof
+        stage=checked(folder/"stage")
+        plan=verify_proof(stage)
+        if (plan.get("approval_sha256")!=record.get("approval_sha256")
+                or plan.get("profile_name")!=record.get("profile")
+                or plan.get("build_id")!=record.get("build_id")):
+            raise ValueError("Isolation proof does not match managed session")
+        return stage,plan
+
+    def start(self, review: dict, *, state: Path, isolate=False, confirm_offline=False, save_dir=None,
+              lovely_zip=None, enable_effects=False, proof_id=None) -> str:
         if not is_windows():
             raise ValueError("Retail launcher requires Windows")
         if self.running():
@@ -99,8 +114,13 @@ class RetailRuns:
             raise ValueError("Manager state mismatch")
         if isolate and confirm_offline is not True:
             raise ValueError("Explicit Steam offline and network-disconnected confirmation required")
-        # Isolation confirmation is supplied by the GUI before this method.
-        # No effect-enabling switch is offered in this managed workflow.
+        proof_stage=None
+        if enable_effects:
+            if not isolate or not proof_id:
+                raise ValueError("Effects require explicit isolation and a prior successful observation")
+            proof_stage,_=self.proof(proof_id)
+            from tools.prepare_retail import verify_effect_target
+            verify_effect_target(proof_stage,save_dir,review["manifest"])
         if lovely_zip is not None:
             lovely_zip = self.remember_archive(Path(lovely_zip))
         else:
@@ -115,7 +135,7 @@ class RetailRuns:
         stage.mkdir()
         record = {"run_id": run_id, "created_utc": datetime.now(timezone.utc).isoformat(),
                   "profile": review["profile"], "approval_sha256": approval,
-                  "build_id": review["build_id"], "isolated": bool(isolate)}
+                  "build_id": review["build_id"], "isolated": bool(isolate), "effects_requested": bool(enable_effects)}
         with (folder / "launch.json").open("x", encoding="utf-8") as stream:
             json.dump(record, stream)
         command = ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned",
@@ -126,6 +146,8 @@ class RetailRuns:
             command.extend(["-LovelyZip", str(lovely_zip)])
         if isolate:
             command.extend(["-Isolated", "-ConfirmOffline", "-SaveDir", str(save_dir)])
+        if enable_effects:
+            command.extend(["-EnableEffects","-IsolationProof",str(proof_stage)])
         self.current = run_id
         # An independent process, not a PIPE reader: closing the manager does
         # not kill the launcher or block it on stdout. Its own finally removes
@@ -177,6 +199,7 @@ class RetailRuns:
             if (plan.get("approval_sha256") != record.get("approval_sha256")
                     or plan.get("profile_name") != record.get("profile")
                     or bool(plan.get("isolation_requested")) != record.get("isolated")
+                    or bool(plan.get("effects_allowed")) != bool(record.get("effects_requested"))
                     or plan.get("build_id") != record.get("build_id")):
                 raise ValueError("Staged review mismatch")
             from tools.retail_receipt import report

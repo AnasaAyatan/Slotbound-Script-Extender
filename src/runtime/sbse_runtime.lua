@@ -13,6 +13,9 @@ local EVENTS = {
     ["wave.started"] = true,
     ["wave.finished"] = true,
     ["inventory.changed"] = true,
+    ["resources.changed"] = true,
+    ["allies.changed"] = true,
+    ["item.used"] = true,
     ["host.frame"] = true,
     ["panel.action"] = true,
     ["host.menu_changed"] = true,
@@ -162,6 +165,10 @@ function Runtime.new(options)
             end,
         }
         if inventory then
+            api.get_capabilities = function() available(); return copy(state.capabilities or {}) end
+            api.get_resources = function() available(); return copy(state.resources or {}) end
+            api.get_allies = function() available(); return copy(state.allies) end
+            api.get_run_stats = function() available(); return copy(state.run_stats or {}) end
             api.register_item = function(key, label, maximum, effect)
                 check(plugin.status == "loading", "define items in on_load")
                 inventory.register(plugin.id, key, label, maximum, effect)

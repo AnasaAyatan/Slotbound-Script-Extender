@@ -19,18 +19,23 @@ The community API v1 release targets build 27012123.
 
 The development source includes a Lovely-backed retail loader for build
 27477013. Live testing confirms the native F10 menu, frame and shutdown
-callbacks, loader cleanup, and the spin counter advancing from zero to two.
+callbacks, loader cleanup, and the spin counter reaching three completed spins before the first battle.
 The manager can now review, stage and launch a dependency-ordered installed
 profile; the native menu exposes package toggles, mod panels and inventory.
-An experimental disposable LÖVE identity and two bounded item effects are
+An experimental disposable LÖVE identity and three bounded item effects are
 implemented but **not yet validated on retail**. Effects are blocked by
 default and require a prior isolated observation receipt. See the
 [retail trial instructions](docs/retail-lovely-trial.md).
 The source-checkout manager's **In-game Lua** tab has a native launch
 workflow with local session history, automatic receipts/logs, a verified
 Lovely archive cache, and separate normal/isolated observation modes.
+The optional isolated-effects launch checks a prior successful observation
+receipt and requires explicit offline confirmation.
 Normal play does not require QA milestones. The new read-only **Run metrics**
-example can be installed alongside Field provisions.
+example can be installed alongside Field provisions. **Quartermaster** is
+a configurable item-based example using the expanded [gameplay scripting
+contract](docs/gameplay-scripting.md), including resource snapshots, change
+events, run statistics and an optional ally roster.
 The published preview.2 download is unchanged.
 
 ## Stable Companion 0.2.0

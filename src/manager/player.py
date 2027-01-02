@@ -65,16 +65,21 @@ class Player(ManagerWindow):
         if source_launcher:
             from .retail_runs import RetailRuns
             self.retail = RetailRuns(self.manager.root)
+            self.tabs.tab(self.home,text="Companion panels")
+            self.connection.configure(text="Launch native F10 mods from In-game Lua; external companion is optional.")
+            self.link.configure(text="Connect external F10")
             ttk.Label(game, text="Retail game sessions", style="Heading.TLabel").grid(
                 row=0, column=0, sticky="w", pady=(2, 6))
             ttk.Label(game, text="Choose an installed profile and launch through SBSE for native F10 mods. "
-                "Retail effects stay blocked; normal game saves can still change. Close Slotbound normally.",
+                "Effects require a verified offline disposable profile. Normal game saves can still change. Quit normally.",
                 style="Muted.TLabel", wraplength=780, justify="left").grid(row=1, column=0, sticky="w", pady=(0,8))
             self._buttons(game, [("Launch retail profile", self.launch_retail),
                                  ("Isolated observation", lambda: self.launch_retail(isolate=True)),
+                                 ("Isolated effects", lambda: self.launch_retail(isolate=True,effects=True)),
                                  ("Export sbse.lua", self.export_profile)], row=2)
             self._buttons(game, [("Add Field provisions", self.add_field_kit),
                                  ("Add Run metrics", self.add_metrics),
+                                 ("Add Quartermaster", self.add_quartermaster),
                                  ("Refresh history", self.refresh_retail)], row=3)
             self.retail_status = ttk.Label(game, text="No managed retail session", style="Muted.TLabel", wraplength=780)
             self.retail_status.grid(row=4, column=0, sticky="w", pady=(4,6))
@@ -85,6 +90,7 @@ class Player(ManagerWindow):
                                  ("Open session folder", self.open_retail_folder)], row=6)
             self.retail_details = self._text(game, row=7, height=5)
             self.refresh_retail()
+            self.tabs.select(game)
         else:
             ttk.Label(game, text="Export a game profile", style="Heading.TLabel").grid(
                 row=0, column=0, sticky="w", pady=(12, 8))
@@ -134,7 +140,10 @@ class Player(ManagerWindow):
     def add_metrics(self):
         self._action("Add Run metrics", lambda: game_export.add_metrics(self.manager))
 
-    def launch_retail(self, isolate=False):
+    def add_quartermaster(self):
+        self._action("Add Quartermaster", lambda: game_export.add_quartermaster(self.manager))
+
+    def launch_retail(self, isolate=False, effects=False):
         try:
             if not self.retail or os.name != "nt":
                 raise ValueError("Retail launcher requires a Windows source checkout")
@@ -146,10 +155,18 @@ class Player(ManagerWindow):
             report, _ = review_profile(self.manager.root)
             mods = "\n".join(f"{p['id']}  {p['version']}  {p['content_sha256'][:12]}"
                              for p in report["packages"])
-            save_dir = lovely_zip = None
+            save_dir = lovely_zip = proof_id = None
+            initial_save=os.environ.get("APPDATA")
+            if effects:
+                selected=self.selected_retail()
+                if not selected:
+                    raise ValueError("Select a completed isolated observation in session history first")
+                proof_id=selected["run_id"]
+                _,proof=self.retail.proof(proof_id)
+                initial_save=proof["save_dir"]
             if isolate:
                 save_dir = filedialog.askdirectory(title="Select actual stock save folder containing save_fallback.dat",
-                    initialdir=os.environ.get("APPDATA"), parent=self.root, mustexist=True)
+                    initialdir=initial_save, parent=self.root, mustexist=True)
                 if not save_dir:
                     return
                 if not (Path(save_dir) / "save_fallback.dat").is_file():
@@ -164,6 +181,9 @@ class Player(ManagerWindow):
                        "It does not isolate direct OS or Steam API writes. No effects."
                        if isolate else "Normal Steam saves are used; back them up and use a disposable unranked run. "
                        "Effects are blocked.")
+            if effects:
+                warning=warning.replace("No effects.","Experimental item effects may be enabled inside F10 only; "
+                    "the selected prior observation proof must match the same stock save and installation.")
             if not messagebox.askyesno("Launch reviewed retail profile?",
                     f"Profile: {report['profile']}\n\n{mods}\n\nOnly run trusted Lua; not a security sandbox. "
                     + warning + " Close Slotbound first. The launcher keeps running if this manager closes; quit the game normally.",
@@ -172,7 +192,8 @@ class Player(ManagerWindow):
             if self.session:
                 self.end_session()
             run_id = self.retail.start(report, state=self.manager.root, isolate=isolate,
-                              confirm_offline=isolate, save_dir=save_dir, lovely_zip=lovely_zip)
+                              confirm_offline=isolate, save_dir=save_dir, lovely_zip=lovely_zip,
+                              enable_effects=effects, proof_id=proof_id)
             self.message.set("Retail launcher started. See native F10 and session history.")
             self.refresh_retail()
             if run_id in self.retail_rows:
@@ -200,7 +221,7 @@ class Player(ManagerWindow):
                     stamp = datetime.fromisoformat(stamp).astimezone().strftime("%b %d %H:%M")
                 except ValueError:
                     pass
-                values = (stamp, row["profile"], "Isolated" if row.get("isolated") else "Observation",
+                values = (stamp, row["profile"], "Effects trial" if row.get("effects_requested") else "Isolated" if row.get("isolated") else "Observation",
                           row["status"], row["spins"] if row["spins"] is not None else "—",
                           row["waves"] if row["waves"] is not None else "—")
                 if mid in existing:

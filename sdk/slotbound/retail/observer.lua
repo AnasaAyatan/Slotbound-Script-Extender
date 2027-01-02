@@ -8,6 +8,37 @@ local function finite(v)
     return type(v)=="number" and v==v and math.abs(v)<math.huge and v or nil
 end
 local function table_or_empty(v) return type(v)=="table" and v or {} end
+-- Explicitly bounded, plain-data roster. Index is a position, never a unit
+-- identity or a reference. Unknown/dense-layout changes are unavailable.
+local function ally_roster(allies)
+    if type(allies)~="table" or getmetatable(allies)~=nil then return nil end
+    local n=0
+    for k in pairs(allies) do
+        n=n+1
+        if n>64 or not integer(k) or k<1 or k>64 then return nil end
+    end
+    local r={total=n,living=0,wounded=0,hp=0,max_hp=0,units={}}
+    for i=1,n do
+        local u=rawget(allies,i)
+        if type(u)~="table" then return nil end
+        local hp=rawget(u,"hp")
+        local limit=rawget(u,"maxHp") or rawget(u,"maxhp")
+        if not finite(hp) or not finite(limit) or hp<0 or hp>1e12 or limit<=0 or limit>1e12 then return nil end
+        local living=hp>0 and rawget(u,"alive")~=false and not rawget(u,"dead") and not rawget(u,"dying")
+        local wounded=living and hp<limit
+        r.units[i]={position=i,hp=hp,max_hp=limit,living=living,wounded=wounded}
+        if living then
+            r.living=r.living+1;r.hp=r.hp+hp;r.max_hp=r.max_hp+limit
+            if wounded then r.wounded=r.wounded+1 end
+        end
+    end
+    return r
+end
+-- Additive capability contract for the reviewed retail adapter. The host
+-- advertises definitions even in observation mode; the launch and runtime
+-- gates independently govern whether a player may use an earned item.
+Observer.effect_kinds={heal_allies={descriptor=true},free_spins={descriptor=true,maximum=5},
+                       grant_coins={descriptor=true,maximum=100}}
 function Observer.read(world)
     local b, slot = table_or_empty(world.battlefield), table_or_empty(world.slot)
     local wave, spin = table_or_empty(b.wave), table_or_empty(slot.spin)
@@ -33,7 +64,8 @@ function Observer.read(world)
         stage=integer(b.currentStage) and b.currentStage or nil,
         coins=finite(world.coins), credits=finite(world.freeSpinCredits),
         hearts=finite(b.baseHP), rerolls=finite(world.coreFreeRerollsRemaining),
-        essence=finite(world.jungsu), cost=finite(world.spinCost)}, world.battlefield,
+        essence=finite(world.jungsu), cost=finite(world.spinCost),
+        allies=active and ally_roster(rawget(b,"allies")) or nil}, world.battlefield,
         {reel_phase=reelPhase,battle_phase=battlePhase,slot_present=type(world.slot)=="table",
          wave_known=waveKnown,raw_spinning=rawSpinning,reel_signal=reelSignal,
          payout_signal=payoutSignal,blink_signal=blinkSignal,pending_signal=pendingSignal}
@@ -42,35 +74,40 @@ end
 -- This is the only retail game mutation boundary. The user must choose an
 -- earned item; the isolated-session guard is checked again immediately before
 -- a bounded write. Unsupported/changed fields return failure without spending.
-function Observer.apply(world,effect,guard)
+function Observer.apply(world,effect,guard,amount)
     if type(guard)~="function" or guard()~=true then return false,"Effects require an isolated session" end
     local now=Observer.read(world)
-    if not now.active or now.ended or now.wave==nil then return false,"No confirmed active wave identity" end
-    if effect=="free_spins" then
-        if now.phase~="spin" or now.spinning or now.battling then return false,"Wait for the reels to settle" end
-        local credits=rawget(world,"freeSpinCredits")
-        if not integer(credits) or credits>994 then return false,"Spin credit field unavailable" end
+    if not now.active or now.ended then return false,"No active run" end
+    if effect=="free_spins" or effect=="grant_coins" then
+        local st=rawget(world,"slot")
+        local spin=type(st)=="table" and rawget(st,"spin")
+        if now.phase~="spin" or now.spinning or now.battling or type(spin)~="table"
+            or rawget(spin,"active")~=false then return false,"Wait for the reels to settle" end
+        local isSpin=effect=="free_spins"
+        if amount==nil and isSpin then amount=5 end -- legacy item
+        local maximum=isSpin and 5 or 100
+        local field=isSpin and "freeSpinCredits" or "coins"
+        local cap=isSpin and 999 or 1000000
+        if not integer(amount) or amount<1 or amount>maximum then return false,"Invalid reward amount" end
+        local value=rawget(world,field)
+        if not integer(value) or value>cap-amount then return false,"Resource field unavailable or at limit" end
         if guard()~=true then return false,"Isolation check failed" end
-        world.freeSpinCredits=credits+5
-        return world.freeSpinCredits==credits+5,"Added five spin credits"
+        rawset(world,field,value+amount)
+        return rawget(world,field)==value+amount,"Added "..amount..(isSpin and " spin credits" or " coins")
     elseif effect=="heal_allies" then
-        if not now.battling then return false,"Use a field kit during battle" end
-        local b=world.battlefield
-        local allies=type(b)=="table" and b.allies
-        if type(allies)~="table" or #allies>256 then return false,"Ally collection unavailable" end
+        if amount~=nil then return false,"Heal does not accept an amount" end
+        if not now.battling or now.wave==nil then return false,"Use a field kit during a confirmed battle" end
+        local b=rawget(world,"battlefield")
+        local allies=type(b)=="table" and rawget(b,"allies")
+        local roster=ally_roster(allies)
+        if roster==nil then return false,"Ally collection unavailable" end
         local targets={}
-        for _,unit in ipairs(allies) do
-            if type(unit)=="table" and unit.alive~=false and not unit.dead and not unit.dying then
-                local hp=rawget(unit,"hp")
-                local maximum=rawget(unit,"maxHp") or rawget(unit,"maxhp")
-                if finite(hp) and finite(maximum) and hp>0 and maximum>hp and maximum<=1e12 then
-                    targets[#targets+1]={unit=unit,maximum=maximum}
-                end
-            end
+        for _,row in ipairs(roster.units) do
+            if row.wounded then targets[#targets+1]={unit=rawget(allies,row.position),maximum=row.max_hp} end
         end
         if #targets==0 then return false,"No living wounded allies" end
         if guard()~=true then return false,"Isolation check failed" end
-        for _,t in ipairs(targets) do t.unit.hp=t.maximum end
+        for _,t in ipairs(targets) do rawset(t.unit,"hp",t.maximum) end
         return true,"Healed "..#targets.." allies"
     end
     return false,"Unsupported effect"
@@ -151,6 +188,7 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
             closed,nw,ns,elapsed,completed=false,0,0,0,0
             session=Session.new(packages,{
                 observation_only=not allowEffects,
+                effect_kinds=Observer.effect_kinds, allied_roster=true,
                 available=function() return not closed and identity_ok() end,
                 isolated=function() return not closed and identity_ok() and allowEffects end,
                 state=function() return Observer.read(world) end,
@@ -160,12 +198,12 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                     return effects and allowEffects and identity_ok()
                         and callback_integrity()
                 end,
-                apply=function(effect)
+                apply=function(effect,amount)
                     if not (effects and allowEffects and identity_ok()
                         and callback_integrity()) then
                         return false,"Effects blocked: callback integrity required" end
-                    local accepted,message=Observer.apply(world,effect,identity_ok)
-                    if accepted then pcall(emit,effect=="free_spins" and "effect_free_spins" or "effect_heal_allies",1) end
+                    local accepted,message=Observer.apply(world,effect,identity_ok,amount)
+                    if accepted then pcall(emit,"effect_"..effect,1) end
                     return accepted,message
                 end,
                 log=function() end,
@@ -241,7 +279,11 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                 end
                 for _,item in ipairs(session.items()) do
                     local owner,key=item.owner,item.key
-                    add("Use "..item.label,tostring(item.quantity).." / "..item.maximum,function()
+                    local label=item.label
+                    if item.amount then
+                        label=label.." (+"..item.amount..(item.effect=="grant_coins" and " coins)" or " spins)")
+                    end
+                    add("Use "..label,tostring(item.quantity).." / "..item.maximum,function()
                         return session.use(owner,key)
                     end)
                 end
@@ -256,6 +298,10 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                 for _,entry in ipairs({{"Coins","coins"},{"Spin credits","credits"},
                     {"Base HP","hearts"},{"Free rerolls","rerolls"},{"Essence","essence"},{"Spin cost","cost"}}) do
                     if live[entry[2]]~=nil then add(entry[1],tostring(live[entry[2]])) end
+                end
+                if live.allies then
+                    add("Allies living",tostring(live.allies.living).." / "..live.allies.total)
+                    add("Allies wounded",tostring(live.allies.wounded))
                 end
                 return r
             end

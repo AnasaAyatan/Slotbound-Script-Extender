@@ -132,7 +132,7 @@ def report(stage: Path, gameplay: bool = False, cleanup: str = "unknown", *, man
         "packages_active": next((int(e.split()[1]) for e in reversed(events) if e.startswith("packages_active ")), None),
         "packages_loaded": next((int(e.split()[1]) for e in reversed(events) if e.startswith("packages_loaded ")), None),
         "observed_effect_uses": {kind: names.count("effect_" + kind)
-                                 for kind in ("free_spins", "heal_allies")},
+                                 for kind in ("free_spins", "heal_allies", "grant_coins")},
         "in_game_execution_verified": "ready" in names and "frame" in names,
         "gameplay_effects_verified": False,
         "observed_wave_starts": wave_count,
