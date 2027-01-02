@@ -14,18 +14,29 @@ function Observer.read(world)
     local result = table_or_empty(slot.result)
     local phase = type(world.phase)=="string" and world.phase or "loading"
     local ended = not not (b.gameOver or b.gameClear or table_or_empty(b.victoryPending).active)
-    local active = phase~="menu" and phase~="loading" and
-        (b.mode=="battle" or b.mode=="spin" or phase=="battle" or phase=="spin")
-        and integer(wave.id) and not ended
-    local battling = active and (b.mode=="battle" or phase=="battle") and wave.active~=false
-    local spinning = active and not not (spin.active or table_or_empty(result.winSeq).active
-        or table_or_empty(world.slotBlink).active or slot._witchTorchPending)
+    local waveKnown=integer(wave.id)
+    local reelPhase=phase=="spin" or b.mode=="spin"
+    local battlePhase=phase=="battle" or b.mode=="battle"
+    -- Initial reel selection can precede allocation of the first wave.
+    -- A real slot table and the spin phase are sufficient for observation.
+    local active = phase~="menu" and phase~="loading" and not ended and
+        ((reelPhase and (type(world.slot)=="table" or waveKnown)) or (battlePhase and waveKnown))
+    local battling = active and battlePhase and waveKnown and wave.active~=false
+    local reelSignal=not not spin.active
+    local payoutSignal=not not table_or_empty(result.winSeq).active
+    local blinkSignal=not not table_or_empty(world.slotBlink).active
+    local pendingSignal=not not slot._witchTorchPending
+    local rawSpinning = reelSignal or payoutSignal or blinkSignal or pendingSignal
+    local spinning = active and rawSpinning
     return {phase=phase, active=active, ended=ended, battling=battling,
-        spinning=spinning, wave=integer(wave.id) and wave.id or nil,
+        spinning=spinning, wave=waveKnown and wave.id or nil,
         stage=integer(b.currentStage) and b.currentStage or nil,
         coins=finite(world.coins), credits=finite(world.freeSpinCredits),
         hearts=finite(b.baseHP), rerolls=finite(world.coreFreeRerollsRemaining),
-        essence=finite(world.jungsu), cost=finite(world.spinCost)}, world.battlefield
+        essence=finite(world.jungsu), cost=finite(world.spinCost)}, world.battlefield,
+        {reel_phase=reelPhase,battle_phase=battlePhase,slot_present=type(world.slot)=="table",
+         wave_known=waveKnown,raw_spinning=rawSpinning,reel_signal=reelSignal,
+         payout_signal=payoutSignal,blink_signal=blinkSignal,pending_signal=pendingSignal}
 end
 
 -- This is the only retail game mutation boundary. The user must choose an
@@ -34,7 +45,7 @@ end
 function Observer.apply(world,effect,guard)
     if type(guard)~="function" or guard()~=true then return false,"Effects require an isolated session" end
     local now=Observer.read(world)
-    if not now.active or now.ended then return false,"No active run" end
+    if not now.active or now.ended or now.wave==nil then return false,"No confirmed active wave identity" end
     if effect=="free_spins" then
         if now.phase~="spin" or now.spinning or now.battling then return false,"Wait for the reels to settle" end
         local credits=rawget(world,"freeSpinCredits")
@@ -86,6 +97,25 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
         local previous, owned, targets={}, {}, {}
         local session, menu, closed, snapshot, run, nw, ns, elapsed, completed
         local enabled, hud, effects={}, true, false
+        local trace={loop_calls=0,update_calls=0,draw_calls=0,samples=0,fallback_samples=0,
+            phase_menu=0,phase_spin=0,phase_battle=0,phase_other=0,reel_phase=0,
+            reel_without_wave=0,reel_without_slot=0,raw_spin_high=0,raw_spin_rises=0,
+            raw_spin_falls=0,active_samples=0,eligible_spin_rises=0,eligible_spin_falls=0,
+            update_hook_missing=0,draw_hook_missing=0,menu_paused_updates=0,
+            fallback_active_samples=0,raw_reel_signal=0,raw_payout_signal=0,
+            raw_blink_signal=0,raw_pending_signal=0,ended_samples=0}
+        local function callback_integrity()
+            return engine.update==owned.update and engine.draw==owned.draw
+                and trace.update_hook_missing==0 and trace.draw_hook_missing==0
+                and trace.fallback_active_samples==0
+        end
+        local afterLoop, beforeLoop
+        local function trace_summary()
+            local names={}
+            for name in pairs(trace) do names[#names+1]=name end
+            table.sort(names)
+            for _,name in ipairs(names) do pcall(emit,"trace_"..name,trace[name]) end
+        end
         local keys, buttons={}, {}
         local function restore()
             for name, wrapper in pairs(owned) do
@@ -100,6 +130,7 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                 local ok,valid=pcall(identity_ok)
                 pcall(emit,ok and valid and "isolation_shutdown" or "isolation_lost")
             end
+            trace_summary()
             restore()
             if session then pcall(session.stop) end
             pcall(emit,reason,0,detail)
@@ -125,9 +156,14 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                 state=function() return Observer.read(world) end,
                 menu=function() return menu.open end,
                 enabled=function(p) return enabled[p.id]~=false end,
-                effects=function() return effects and allowEffects and identity_ok() end,
+                effects=function()
+                    return effects and allowEffects and identity_ok()
+                        and callback_integrity()
+                end,
                 apply=function(effect)
-                    if not (effects and allowEffects and identity_ok()) then return false,"Effects blocked" end
+                    if not (effects and allowEffects and identity_ok()
+                        and callback_integrity()) then
+                        return false,"Effects blocked: callback integrity required" end
                     local accepted,message=Observer.apply(world,effect,identity_ok)
                     if accepted then pcall(emit,effect=="free_spins" and "effect_free_spins" or "effect_heal_allies",1) end
                     return accepted,message
@@ -168,6 +204,7 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                 local function add(title,value,action) r[#r+1]={title,value,action} end
                 add("Mode",allowEffects and (effects and "Effects on" or "Effects off") or "Effects blocked",
                     allowEffects and function()
+                        if not callback_integrity() then return false,"Effects blocked: callback integrity lost" end
                         if not identity_ok() then return false,"Isolated identity lost" end
                         effects=not effects;return true,effects and "Item effects enabled" or "Item effects disabled"
                     end or nil)
@@ -225,15 +262,38 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
             end
             local function set_open(value)
                 menu.open=value
-                menu.notice=""
+                menu.notice=value and not callback_integrity() and "Observation fallback: pause not verified" or ""
                 session.menu(value)
                 emit(value and "menu_open" or "menu_close")
             end
             local firstFrame,firstDraw=true,true
+            local rawWas=false
             local function observe(dt)
                 assert(identity_ok(),"Isolated save identity lost")
-                local now,identity=Observer.read(world)
-                if identity~=run or (snapshot.active and now.phase=="menu") then
+                local now,identity,signals=Observer.read(world)
+                trace.samples=trace.samples+1
+                local bucket=now.phase=="menu" and "phase_menu" or now.phase=="spin" and "phase_spin"
+                    or now.phase=="battle" and "phase_battle" or "phase_other"
+                trace[bucket]=trace[bucket]+1
+                if signals.reel_phase then
+                    trace.reel_phase=trace.reel_phase+1
+                    if not signals.wave_known then trace.reel_without_wave=trace.reel_without_wave+1 end
+                    if not signals.slot_present then trace.reel_without_slot=trace.reel_without_slot+1 end
+                end
+                if signals.raw_spinning then trace.raw_spin_high=trace.raw_spin_high+1 end
+                if signals.raw_spinning and not rawWas then trace.raw_spin_rises=trace.raw_spin_rises+1 end
+                if rawWas and not signals.raw_spinning then trace.raw_spin_falls=trace.raw_spin_falls+1 end
+                rawWas=signals.raw_spinning
+                if now.active then trace.active_samples=trace.active_samples+1 end
+                if now.ended then trace.ended_samples=trace.ended_samples+1 end
+                if signals.reel_signal then trace.raw_reel_signal=trace.raw_reel_signal+1 end
+                if signals.payout_signal then trace.raw_payout_signal=trace.raw_payout_signal+1 end
+                if signals.blink_signal then trace.raw_blink_signal=trace.raw_blink_signal+1 end
+                if signals.pending_signal then trace.raw_pending_signal=trace.raw_pending_signal+1 end
+                -- Do not reset a fresh run when its battlefield table is first
+                -- allocated, or briefly absent during reel selection.
+                if (identity~=nil and run~=nil and identity~=run)
+                    or (snapshot.active and now.phase=="menu") then
                     session.reset_run()
                     snapshot,run=Observer.read({}),identity
                     elapsed=0
@@ -242,6 +302,7 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                     if not now.ended then session.wave_end(snapshot.wave,elapsed) end
                 end
                 if snapshot.spinning and not now.spinning and now.active and snapshot.active then
+                    trace.eligible_spin_falls=trace.eligible_spin_falls+1
                     session.spin_end(ns)
                 end
                 if now.phase~=snapshot.phase then session.phase(now.phase,snapshot.phase) end
@@ -251,10 +312,12 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                 end
                 if now.battling then elapsed=elapsed+dt end
                 if now.spinning and not snapshot.spinning then
+                    trace.eligible_spin_rises=trace.eligible_spin_rises+1
                     ns=ns+1
                     session.spin_start(ns)
                 end
-                snapshot,run=now,identity
+                snapshot=now
+                if identity~=nil then run=identity elseif now.phase=="menu" then run=nil end
                 session.frame(dt)
                 local counts=session.report().observed
                 if counts.waves~=nw then nw=counts.waves;emit("wave",nw) end
@@ -265,12 +328,16 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                 if firstFrame then firstFrame=false;emit("frame") end
             end
             wrap("update",function(dt)
+                trace.update_calls=trace.update_calls+1
                 if not menu.open then
                     forward("update",dt)
                     guarded(observe,dt)
+                else
+                    trace.menu_paused_updates=trace.menu_paused_updates+1
                 end
             end)
             wrap("draw",function(...)
+                trace.draw_calls=trace.draw_calls+1
                 forward("draw",...)
                 guarded(function()
                     assert(identity_ok(),"Isolated save identity lost")
@@ -330,11 +397,43 @@ function Observer.boot(engine, world, packages, Session, Menu, emit, options)
                 if not veto then stop("shutdown") end
                 return veto
             end)
+            -- If the game changes or bypasses update during a phase transition,
+            -- sample once after the real loop. Never double-count a normal frame.
+            local sampledBefore
+            beforeLoop=function()
+                trace.loop_calls=trace.loop_calls+1
+                sampledBefore=trace.samples
+            end
+            afterLoop=function()
+                if closed then return end
+                if engine.update~=owned.update then trace.update_hook_missing=trace.update_hook_missing+1 end
+                if engine.draw~=owned.draw then trace.draw_hook_missing=trace.draw_hook_missing+1 end
+                if not menu.open and sampledBefore==trace.samples then
+                    trace.fallback_samples=trace.fallback_samples+1
+                    local dt=0
+                    if engine.timer and type(engine.timer.getDelta)=="function" then
+                        local ok,value=pcall(engine.timer.getDelta)
+                        if ok and finite(value) and value>=0 then dt=math.min(value,1) end
+                    end
+                    guarded(observe,dt)
+                    if snapshot.active then trace.fallback_active_samples=trace.fallback_active_samples+1 end
+                end
+                if not callback_integrity() then effects=false end
+            end
             emit("ready")
         end
         local ok,err=pcall(attach)
         if not ok then stop("adapter_error",err) end
-        return loop
+        if closed or type(loop)~="function" or not beforeLoop then return loop end
+        local function pack(...) return {n=select("#",...),...} end
+        return function(...)
+            if closed then return loop(...) end
+            beforeLoop()
+            local result=pack(loop(...))
+            -- A truthy result is LÖVE's exit signal; don't sample after quit.
+            if not result[1] then afterLoop() end
+            return unpack(result,1,result.n)
+        end
     end
     return true
 end

@@ -147,3 +147,26 @@ exclusive loader policy. The Lua fixture drives actual SBSE runtime
 activation, wave and spin transitions, F10 rendering and restoration of
 callbacks; it is not retail evidence. Windows CI parses the launcher and
 runs the fixture under Lua 5.1 and LuaJIT. Live gameplay mapping, isolation and effect semantics still require Windows retail testing. Do not publish a production release until these have been verified.
+
+### Debugging a spin-only match
+
+A retail profile launch on build 27477013 successfully activated its mod,
+rendered and closed F10, shut down and removed the loader, but an operator
+reported spinning without starting a battle and the receipt recorded zero.
+The earlier observer required a valid wave ID even during reel selection.
+The revised observer permits a confirmed reel phase with a slot table before
+the first wave has an ID; battle events still require the wave ID. A fallback
+samples the actual main loop only when the normal update hook did not sample.
+Effects stay blocked if a callback is replaced or active gameplay needs the
+fallback; game pause is not guaranteed in that case.
+
+The receipt now reports independent spin and wave thresholds and a bounded
+`observation_trace` at shutdown. These are counts of callback samples, phase
+samples, raw reel/payout/blink/pending signals, event edges, and missing hooks;
+no raw save contents or gameplay input are collected. A spin-only test can
+pass the spin threshold while the combined threshold remains incomplete.
+Complete three manual spins, wait until the reels and payouts settle after
+each, open F10, then quit normally. Inspect the receipt's spin count and
+`observation_findings`. These diagnostics and the synthetic regression
+fixtures do not establish that the revised mapping works in the real game
+until another retail test succeeds.

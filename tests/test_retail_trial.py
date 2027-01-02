@@ -126,6 +126,9 @@ class RetailTrialTests(unittest.TestCase):
                 isolated = Path(temp)/"isolated.txt"
                 body = retail.build_observer("fixture",isolated,isolated=True,allow_effects=True)
                 self.assertTrue(fixture(body,str(isolated),True))
+                recovery = Path(temp)/"recovery.txt"
+                recovery_fixture = vm.execute((retail.ROOT/"tests/lua/test_retail_recovery.lua").read_bytes())
+                self.assertTrue(recovery_fixture(retail.build_observer("fixture",recovery),str(recovery)))
                 effects = vm.execute((retail.ROOT/"tests/lua/test_retail_effects.lua").read_bytes())
                 self.assertTrue(effects((retail.SDK/"observer.lua").read_bytes(),
                                         (retail.SDK/"isolation.lua").read_bytes()))

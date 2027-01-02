@@ -57,6 +57,20 @@ class RetailReceiptTests(unittest.TestCase):
         self.assertFalse(result["clean_shutdown"])
         self.assertEqual(result["observed_spin_completions"], 0)
 
+    def test_trace_separates_reel_and_wave_observation(self):
+        entries = [name + " 0" for name in retail_receipt.MILESTONES]
+        self.write(entries[:-1] + ["spin 1", "spin 2", "spin 3", "trace_reel_phase 40",
+                    "trace_reel_without_wave 40", "trace_raw_spin_rises 3",
+                    "trace_raw_spin_falls 3", "trace_eligible_spin_falls 3",
+                    "trace_fallback_samples 8", "trace_update_hook_missing 8"] + entries[-1:])
+        result = retail_receipt.report(self.stage, gameplay=True)
+        self.assertTrue(result["spin_observation_threshold_met"])
+        self.assertFalse(result["wave_observation_threshold_met"])
+        self.assertFalse(result["gameplay_observation_threshold_met"])
+        self.assertIn("reel_phase_observed_before_wave_identity",result["observation_findings"])
+        self.assertIn("game_update_callback_replaced",result["observation_findings"])
+        self.assertEqual(result["observation_trace"]["raw_spin_rises"],3)
+
     def test_absent_evidence(self):
         result = retail_receipt.report(self.stage)
         self.assertEqual(result["status"], "retail_trial_incomplete")

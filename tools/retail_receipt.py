@@ -42,6 +42,7 @@ def report(stage: Path, gameplay: bool = False, cleanup: str = "unknown") -> dic
     names = []
     waves = []
     spins = []
+    observation_trace = {}
     for line in _read_text(stage / "evidence.txt", MAX_EVIDENCE_BYTES, optional=True).splitlines():
         match = pattern.fullmatch(line)
         if not match:
@@ -51,6 +52,8 @@ def report(stage: Path, gameplay: bool = False, cleanup: str = "unknown") -> dic
         names.append(name)
         if name in ("wave", "spin"):
             (waves if name == "wave" else spins).append(count)
+        elif name.startswith("trace_"):
+            observation_trace[name.removeprefix("trace_")] = count
     diagnostic = _read_text(stage / "evidence.txt.error", MAX_DIAGNOSTIC_BYTES, optional=True) or None
     # Require ordered milestones, even if other observation records appear between them.
     index = 0
@@ -74,6 +77,22 @@ def report(stage: Path, gameplay: bool = False, cleanup: str = "unknown") -> dic
     isolated = plan.get("isolation_requested") is True
     isolation_ready = "isolation_ready" in names
     isolation_shutdown = "isolation_shutdown" in names
+    findings = []
+    if observation_trace:
+        if observation_trace.get("fallback_samples", 0):
+            findings.append("main_loop_fallback_sampled_game")
+        if observation_trace.get("update_hook_missing", 0):
+            findings.append("game_update_callback_replaced")
+        if observation_trace.get("draw_hook_missing", 0):
+            findings.append("game_draw_callback_replaced")
+        if observation_trace.get("reel_without_wave", 0):
+            findings.append("reel_phase_observed_before_wave_identity")
+        if not observation_trace.get("reel_phase", 0):
+            findings.append("no_reel_phase_observed")
+        elif not observation_trace.get("raw_spin_rises", 0):
+            findings.append("reel_phase_without_observed_spin_edge")
+        elif observation_trace.get("raw_spin_falls", 0) > observation_trace.get("eligible_spin_falls", 0):
+            findings.append("raw_reel_completion_without_eligible_event")
     if isolated and not (isolation_ready and isolation_shutdown):
         status = "retail_isolation_incomplete"
     return {
@@ -100,6 +119,10 @@ def report(stage: Path, gameplay: bool = False, cleanup: str = "unknown") -> dic
         "observed_wave_starts": wave_count,
         "observed_spin_completions": spin_count,
         "gameplay_observation_threshold_met": gameplay_threshold,
+        "spin_observation_threshold_met": title_passed and spin_count >= 3,
+        "wave_observation_threshold_met": title_passed and wave_count >= 1,
+        **({"observation_trace": observation_trace, "observation_findings": findings}
+           if observation_trace else {}),
         "diagnostic": diagnostic,
         "evidence": events,
         "directory": str(stage),
